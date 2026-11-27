@@ -3,7 +3,7 @@ import { loadResearchExport } from "@/export/research";
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
   const headers = { "Cache-Control": EXPORT_CACHE_CONTROL };
   if (request.method !== "GET") {
     return new Response(null, { status: 405, headers: { ...headers, Allow: "GET" } });
@@ -12,7 +12,7 @@ export function GET(request: Request) {
   if (authError) return authError;
 
   try {
-    return Response.json(loadResearchExport(), { headers });
+    return Response.json(await loadResearchExport(), { headers });
   } catch {
     return Response.json({ error: "Cannot read saved research data." }, { status: 503, headers });
   }

@@ -4,10 +4,11 @@ import { GET } from "@/app/api/export/route";
 import { SESSION_COOKIE, signSession } from "@/auth/session";
 import { proxy } from "@/proxy";
 
-const mocks = vi.hoisted(() => ({ picks: vi.fn(), ranges: vi.fn(), buy: vi.fn() }));
+const mocks = vi.hoisted(() => ({ picks: vi.fn(), ranges: vi.fn(), buy: vi.fn(), store: vi.fn(), read: vi.fn(), update: vi.fn() }));
 vi.mock("@/opportunities/top-picks", () => ({ loadTopPicks: mocks.picks }));
 vi.mock("@/fair-value/load-list-ranges", () => ({ loadListFairRanges: mocks.ranges }));
 vi.mock("@/scoring/published-research-scores", () => ({ publishedBuyScore: mocks.buy }));
+vi.mock("@/lib/portfolio-store", () => ({ getPortfolioStore: mocks.store }));
 
 function request(authorization?: string, path = "/api/export", method = "GET", cookie?: string) {
   const headers = new Headers();
@@ -18,6 +19,7 @@ function request(authorization?: string, path = "/api/export", method = "GET", c
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.store.mockReturnValue(null);
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("SITE_PASSWORD", "site-password");
   vi.stubEnv("EXPORT_API_TOKEN", "test-export-token");
@@ -30,12 +32,13 @@ describe("research export authentication", () => {
     "rejects %s in the handler and proxy even with a valid site session",
     async (authorization) => {
       const req = request(authorization, undefined, undefined, await signSession(process.env));
-      for (const response of [await proxy(req), GET(req)]) {
+      for (const response of [await proxy(req), await GET(req)]) {
         expect(response.status).toBe(401);
         expect(response.headers.get("WWW-Authenticate")).toMatch(/^Bearer/);
         expect(response.headers.get("Cache-Control")).toBe("private, no-store");
       }
       expect(mocks.picks).not.toHaveBeenCalled();
+      expect(mocks.store).not.toHaveBeenCalled();
     },
   );
 
@@ -46,7 +49,7 @@ describe("research export authentication", () => {
     vi.stubEnv("VERCEL", "");
     const req = request("Bearer test-export-token");
     expect((await proxy(req)).status).toBe(503);
-    expect(GET(req).status).toBe(503);
+    expect((await GET(req)).status).toBe(503);
     expect(mocks.picks).not.toHaveBeenCalled();
   });
 
@@ -56,7 +59,7 @@ describe("research export authentication", () => {
     mocks.ranges.mockReturnValue({});
     const req = request("bEaReR   export!#%&:@");
     expect((await proxy(req)).headers.get("x-middleware-next")).toBe("1");
-    expect(GET(req).status).toBe(200);
+    expect((await GET(req)).status).toBe(200);
   });
 
   it("allows the token only for GET /api/export", async () => {
@@ -66,7 +69,7 @@ describe("research export authentication", () => {
     expect((await proxy(request(authorization, "/api/holdings"))).status).toBe(401);
     expect((await proxy(request(authorization, "/api/export", "POST"))).status).toBe(401);
     expect((await proxy(request(authorization, "/market"))).status).toBe(303);
-    expect(GET(request(authorization, "/api/export", "HEAD")).status).toBe(405);
+    expect((await GET(request(authorization, "/api/export", "HEAD"))).status).toBe(405);
     expect(mocks.picks).not.toHaveBeenCalled();
   });
 });
@@ -92,7 +95,7 @@ describe("research export data", () => {
     ])));
     mocks.buy.mockReturnValue({ available: true, score: 96, capped: false });
 
-    const response = GET(request("Bearer test-export-token"));
+    const response = await GET(request("Bearer test-export-token"));
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await response.json()).toEqual({
@@ -112,9 +115,48 @@ describe("research export data", () => {
     expect(mocks.buy).toHaveBeenCalledWith({ researchScore: 72, eligible: true, needsVerification: false });
   });
 
+  it("exports server holdings even outside Top Picks, without other portfolio data or writes", async () => {
+    mocks.picks.mockReturnValue({
+      summary: null, priceDate: null,
+      picks: [{ ticker: "OWNED", name: "Owned", lastClose: 8, result: { researchScore: 72, dataConfidence: {} } }],
+    });
+    mocks.buy.mockReturnValue({ available: true, score: 96 });
+    mocks.ranges.mockReturnValue({ OWNED: { available: true, low: 10, high: 20, price: 8, position: "below" } });
+    mocks.store.mockReturnValue({ read: mocks.read, update: mocks.update });
+    mocks.read.mockResolvedValue({ record: {
+      holdings: [{ ticker: "OWNED", shares: 300, averagePrice: 7 }, { ticker: "UNRANKED", shares: 100, averagePrice: 4 }],
+      starred: ["STARRED"], removedHoldings: ["REMOVED"], revision: 1,
+    } });
+
+    const response = await GET(request("Bearer test-export-token"));
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.holdings).toEqual([
+      { ticker: "OWNED", shares: 300, averagePrice: 7, cost: 2100,
+        fairRange: { low: 10, high: 20 }, pricePosition: { position: "below", percent: 20, price: 8 } },
+      { ticker: "UNRANKED", shares: 100, averagePrice: 4, cost: 400, fairRange: null, pricePosition: null },
+    ]);
+    expect(payload).not.toHaveProperty("starred");
+    expect(mocks.ranges).toHaveBeenCalledWith(["OWNED", "UNRANKED"]);
+    expect(mocks.read).toHaveBeenCalledTimes(1);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes an empty synced portfolio from a storage outage", async () => {
+    mocks.picks.mockReturnValue({ summary: null, priceDate: null, picks: [] });
+    mocks.store.mockReturnValue({ read: mocks.read });
+    mocks.read.mockResolvedValueOnce({ record: { holdings: [] } }).mockRejectedValueOnce(new Error("internal storage error"));
+
+    const req = request("Bearer test-export-token");
+    expect(await (await GET(req)).json()).toHaveProperty("holdings", []);
+    const unavailable = await GET(req);
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toEqual({ error: "Cannot read saved research data." });
+  });
+
   it("returns a generic 503 without exposing research data errors", async () => {
     mocks.picks.mockImplementation(() => { throw new Error("internal database path"); });
-    const response = GET(request("Bearer test-export-token"));
+    const response = await GET(request("Bearer test-export-token"));
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "Cannot read saved research data." });
   });
