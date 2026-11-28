@@ -37,7 +37,7 @@ Production uses a shared `SITE_PASSWORD`; the on-demand refresh also uses a serv
 
 ## Read-only JSON export
 
-For a daily brief without scraping the site, set a separate server-only `EXPORT_API_TOKEN` and call `GET /api/export` with a Bearer token. See [setup, a curl example and the response fields](docs/research-export.md).
+For a daily brief without scraping the site, set a separate server-only `EXPORT_API_TOKEN` and call `GET /api/export` with a Bearer token. The response includes the latest published Top Picks and your server-synced holdings, if enabled. See [setup, a curl example and the response fields](docs/research-export.md).
 
 ## Pull request checks
 
