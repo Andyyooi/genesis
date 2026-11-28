@@ -2,11 +2,13 @@
 
 [Genesis Research](https://genesisresearch.vercel.app/) is a personal research dashboard for Bursa Malaysia stocks and REITs. Use it to shortlist companies and assess entry prices. **Research only, not a buy or sell instruction.**
 
-- **Research score:** compares financial and price measures with other companies using percentile ranks. Ordinary companies, banks, REITs and other financial firms are assessed using measures that fit their business. Missing inputs are not filled in.
+- **Research score:** compares financial and price measures with other companies using percentile ranks. Ordinary companies, banks, REITs and other financial firms are assessed using measures that fit their business. Banks are compared with other banks on their equity cushion and weakest annual return on assets over three years, not industrial debt ratios. Missing inputs are not filled in. A stored PN17 flag deducts 20 points; negative annual free cash flow deducts 5 where that measure applies (not for banks or REITs). The score cannot fall below zero, and eligibility checks are separate. The stock page explains any deduction after the next successful refresh and publication.
 - **Buy score:** ranks a company's research score against other scored stocks, with a cap when safety or data checks fail. It isn't an instruction to buy today.
 - **Fair-value range:** a separate estimate for judging whether the last saved price is below, inside or above the range. It does not change the Buy score and may be unavailable if the evidence is too thin.
 
-The site also has a market scan, alerts, a calendar and a track record for past top picks. Holdings and starred stocks are saved in your current browser, not synced across devices.
+The site also has a market scan, alerts, a calendar and a track record for past top picks. Holdings and starred stocks [sync across signed-in devices when server storage is configured](docs/price-watches.md#holdings-and-starred-stocks).
+
+You can [record or import analyst 12-month targets](docs/analyst-targets.md) from a stock page and compare them with the Genesis fair range.
 
 ## Run locally
 
@@ -24,6 +26,8 @@ Without `BURSA_SNAPSHOT_READONLY=1`, the app uses a separate, writable SQLite da
 ## Data and refresh
 
 Prices are saved **end-of-day closes**, not live quotes. Yahoo Finance supplies closes and available financial figures; CSV imports are also supported. **Data as of** is the latest saved price date, not a guarantee that all stocks have prices from that date.
+
+Dividend yield uses Yahoo cash dividend events from the 365 days before the saved close, by **ex-dividend date**, not cash payment date. Where the event history doesn't cover the full window, Genesis uses reported full-year dividends if available. The first refresh after this update backfills the history using the same Yahoo price requests.
 
 After signing in, use **Refresh data** to request an on-demand run. The same [Refresh data workflow](.github/workflows/refresh-data.yml) attempts a refresh on weekdays at 6:23, 8:23 and 11:23 pm Malaysia time. Scheduled checks skip refresh if that day's after-close snapshot has already been published. GitHub can delay scheduled runs. When the bar says **Done**, reload to see the new data.
 

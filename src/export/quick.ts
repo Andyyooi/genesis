@@ -1,9 +1,11 @@
-import { CATEGORY_LABELS, formatContextHeadline, formatScore100, scoreNarrative, strongestPositives } from "@/lib/research-copy";
+import { CATEGORY_LABELS, formatContextHeadline, formatScore100, scoreNarrative, strongestPositives, warningPenaltySummary } from "@/lib/research-copy";
 import type { ExportPayload } from "@/export/payload";
 
 export function buildQuickMarkdown(payload: ExportPayload): string {
   const { instrument, score } = payload;
+  const dividend = payload.metrics.find((metric) => metric.id === "dividend_yield" && metric.available);
   const positives = strongestPositives(score);
+  const warningDeduction = warningPenaltySummary(score);
   const lines = [
     `# ${instrument.ticker} — ${instrument.name}`,
     "",
@@ -16,9 +18,11 @@ export function buildQuickMarkdown(payload: ExportPayload): string {
     `- asOf: ${score.asOf}`,
     `- fundamentals period: ${payload.dates.fundamentals_period ?? "Data unavailable"}`,
     `- price as-of / last trade: ${payload.dates.last_trade_date ?? "Data unavailable"}`,
+    dividend?.value != null ? `- ${instrument.instrument_type === "REIT" ? "Distribution" : "Dividend"} yield: ${(dividend.value * 100).toFixed(1)}% · ${dividend.period ?? "Basis unavailable"}` : "",
     "",
     payload.dates.lag_note,
     `**Research Score:** ${formatScore100(score.researchScore)}`,
+    ...(warningDeduction ? [warningDeduction] : []),
     `**Valuation Score:** ${formatScore100(score.valuationScore)} (valuation factors only; not a copy of Research Score)`,
     `**Historical Context:** ${formatContextHeadline(score.valuationContext.historical.label)} (${score.valuationContext.historical.historicalValuationStatus.replaceAll("_", " ")}) — ${score.valuationContext.historical.limitation ?? score.valuationContext.historical.facts[0] ?? "Data unavailable"}`,
     `- Peer Context: ${formatContextHeadline(score.valuationContext.peer.label)} — ${score.valuationContext.peer.peerQuality ? `group ${score.valuationContext.peer.peerQuality.groupType}, ${score.valuationContext.peer.peerQuality.usableCount} usable peers` : score.valuationContext.peer.limitation ?? "Data unavailable"}`,
