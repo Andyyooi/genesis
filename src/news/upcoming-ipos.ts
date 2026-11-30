@@ -50,7 +50,7 @@ const EXCLUDE_PATTERNS = [
 
 const DELAYED_PATTERN = /\b(delays?|postpones?|puts?\b.*\bon hold|on hold|shelves?|withdraws?|defers?|halts?|cancels?)\b/i;
 const AHEAD_OF_DEBUT = /\bahead of\b.*\b(debut|listing)\b/i;
-const LISTED_PATTERN = /\b(ends?|closes?|opens?|debuts?|makes?|marks?|sinks?|falls?|rises?|gains?|surges?|slips?|dips?|stumbles?|jumps?|holds?|extends?|rebounds?|soars?|tumbles?|edges?)\b.*\b(debut|first day)\b|\b(?:on|in|after)\s+(?:its\s+|a\s+|weak\s+|strong\s+|flat\s+)?(?:bursa\s+malaysia|ace\s+market|main\s+market|leap\s+market)?\s*debut\b/i;
+const LISTED_PATTERN = /\b(ends?|closes?|opens?|debuts?|makes?|marks?|sinks?|falls?|rises?|gains?|surges?|slips?|dips?|stumbles?|jumps?|holds?|extends?|rebounds?|soars?|tumbles?|edges?)\b.*\b(debut|first day)\b|\bdebuts?\s+(?:at|on|with|higher|lower|flat|up|down)\b|\b(?:on|in|after)\s+(?:its\s+|a\s+|weak\s+|strong\s+|flat\s+)?(?:bursa\s+malaysia|ace\s+market|main\s+market|leap\s+market)?\s*debut\b/i;
 const LAUNCHED_PATTERN = /\b(oversubscribed|fully subscribed|subscribed\s+\d|launches?|unveils?\s+prospectus|prices?|lowers?\s+ipo\s+price|sets?\b.*\bipo\b|prospectus|retail\s+price|ipo\s+at\s+(?:rm\s*\d|\d+(?:\.\d+)?\s*sen))\b/i;
 
 const LEADING_DESCRIPTORS = new RegExp(

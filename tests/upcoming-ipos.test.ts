@@ -49,6 +49,7 @@ describe("upcoming IPOs", () => {
     expect(detectStage("Yes Group ends flat on ACE Market debut")).toBe("listed");
     expect(detectStage("KEB Makes Flat ACE Market Debut At IPO Price")).toBe("listed");
     expect(detectStage("Big Caring makes Main Market debut, targets 40-50 new outlets")).toBe("listed");
+    expect(detectStage("Impact Capital debuts at 45% premium on ACE Market")).toBe("listed");
   });
 
   it("extracts offer price, target raise, and mentioned listing date when stated", () => {
