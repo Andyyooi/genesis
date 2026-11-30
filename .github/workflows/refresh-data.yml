@@ -89,6 +89,9 @@ jobs:
           gzip -dc data/snapshots/research.db.gz > "$BURSA_SQLITE_PATH"
           echo "REFRESH_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           touch refresh.log
+      - name: Check Yahoo for new Bursa listings
+        continue-on-error: true
+        run: npm run market:universe 2>&1 | tee -a refresh.log
       - name: Download prices and accounts; calculate fair value
         run: npm run refresh:daily -- --skip-rescore 2>&1 | tee -a refresh.log
       - name: Re-score and publish universe results

@@ -11,31 +11,37 @@ export type UniverseRefreshReport = {
   startedAt: string;
   finishedAt: string;
   fetched: number;
+  added: number;
   upserted: number;
   inactivated: number;
   excludedNote: string;
 };
 
-export async function refreshUniverse(provider: UniverseProvider = new YahooMalaysiaUniverseProvider()) {
+export async function refreshUniverse(
+  provider: UniverseProvider = new YahooMalaysiaUniverseProvider(),
+  { addOnly = false } = {},
+) {
   const startedAt = new Date().toISOString();
   seedUniverseFromYaml();
   const drafts = await provider.list();
   const db = getDb();
   const now = startedAt;
   let upserted = 0;
+  let added = 0;
 
   for (const draft of drafts) {
-    upsertInstrument(draft, now);
-    upserted += 1;
+    const result = upsertInstrument(draft, now, addOnly);
+    if (result !== "unchanged") upserted += 1;
+    if (result === "added") added += 1;
   }
 
-  const yahooTickers = drafts.map((d) => d.yahooTicker);
-  const listed = db.select().from(instruments).all();
   let inactivated = 0;
-  for (const row of listed) {
-    if (row.watchlist) continue;
-    if (row.yahooTicker && yahooTickers.includes(row.yahooTicker)) continue;
-    if (row.listingStatus !== "inactive") {
+  if (!addOnly) {
+    const yahooTickers = new Set(drafts.map((d) => d.yahooTicker));
+    const listed = db.select().from(instruments).all();
+    for (const row of listed) {
+      if (row.watchlist || row.listingStatus === "inactive") continue;
+      if (row.yahooTicker && yahooTickers.has(row.yahooTicker)) continue;
       db.update(instruments)
         .set({ listingStatus: "inactive", updatedAt: now })
         .where(eq(instruments.id, row.id))
@@ -50,6 +56,7 @@ export async function refreshUniverse(provider: UniverseProvider = new YahooMala
     startedAt,
     finishedAt: new Date().toISOString(),
     fetched: drafts.length,
+    added,
     upserted,
     inactivated,
     excludedNote: "Warrants and ETFs dropped by classifier. History rows were not deleted.",
@@ -65,13 +72,22 @@ export async function refreshUniverse(provider: UniverseProvider = new YahooMala
   return report;
 }
 
-function upsertInstrument(draft: InstrumentDraft, now: string) {
+function upsertInstrument(draft: InstrumentDraft, now: string, addOnly: boolean) {
   const db = getDb();
-  const clauses = [eq(instruments.yahooTicker, draft.yahooTicker), eq(instruments.ticker, draft.ticker)];
-  if (draft.bursaCode) clauses.push(eq(instruments.bursaCode, draft.bursaCode));
-  const existing = db.select().from(instruments).where(or(...clauses)).get() ?? null;
+  const identity = [eq(instruments.yahooTicker, draft.yahooTicker)];
+  if (draft.bursaCode) identity.push(eq(instruments.bursaCode, draft.bursaCode));
+  let existing = db.select().from(instruments).where(or(...identity)).get();
+  if (!existing) {
+    const named = db.select().from(instruments).where(eq(instruments.ticker, draft.ticker)).get();
+    if (named &&
+        (!named.yahooTicker || named.yahooTicker === draft.yahooTicker) &&
+        (!named.bursaCode || named.bursaCode === draft.bursaCode)) {
+      existing = named;
+    }
+  }
 
   if (existing) {
+    if (addOnly) return "unchanged";
     db.update(instruments)
       .set({
         name: draft.name || existing.name,
@@ -88,7 +104,7 @@ function upsertInstrument(draft: InstrumentDraft, now: string) {
       })
       .where(eq(instruments.id, existing.id))
       .run();
-    return;
+    return "updated";
   }
 
   db.insert(instruments)
@@ -112,6 +128,7 @@ function upsertInstrument(draft: InstrumentDraft, now: string) {
       updatedAt: now,
     })
     .run();
+  return "added";
 }
 
 function uniqueTicker(base: string): string {
