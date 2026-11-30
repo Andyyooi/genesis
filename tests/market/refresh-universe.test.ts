@@ -99,4 +99,17 @@ describe("add-only universe refresh", () => {
     await expect(refreshUniverse(provider)).resolves.toMatchObject({ added: 1, inactivated: 1 });
     expect(instrument("EXISTING")?.listingStatus).toBe("inactive");
   });
+
+  it.each([true, false])("gives a distinct listing its own ticker (addOnly=%s)", async (addOnly) => {
+    const original = { ...ipo, ticker: "ABC", bursaCode: "1111", yahooTicker: "1111.KL", name: "Original Berhad" };
+    const newcomer = { ...ipo, ticker: "ABC", bursaCode: "2222", yahooTicker: "2222.KL" };
+    const provider = { id: ipo.universeSource, list: vi.fn(async () => [original]) };
+    await refreshUniverse(provider, { addOnly });
+
+    provider.list.mockResolvedValue([newcomer, original]);
+    await expect(refreshUniverse(provider, { addOnly })).resolves.toMatchObject({ added: 1, inactivated: 0 });
+    expect(instrument("ABC")).toMatchObject({ bursaCode: "1111", yahooTicker: "1111.KL", name: original.name });
+    expect(instrument("ABC2")).toMatchObject({ bursaCode: "2222", yahooTicker: "2222.KL", name: newcomer.name });
+    await expect(refreshUniverse(provider, { addOnly })).resolves.toMatchObject({ added: 0, inactivated: 0 });
+  });
 });

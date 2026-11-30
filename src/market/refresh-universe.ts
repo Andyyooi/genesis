@@ -74,9 +74,17 @@ export async function refreshUniverse(
 
 function upsertInstrument(draft: InstrumentDraft, now: string, addOnly: boolean) {
   const db = getDb();
-  const clauses = [eq(instruments.yahooTicker, draft.yahooTicker), eq(instruments.ticker, draft.ticker)];
-  if (draft.bursaCode) clauses.push(eq(instruments.bursaCode, draft.bursaCode));
-  const existing = db.select().from(instruments).where(or(...clauses)).get() ?? null;
+  const identity = [eq(instruments.yahooTicker, draft.yahooTicker)];
+  if (draft.bursaCode) identity.push(eq(instruments.bursaCode, draft.bursaCode));
+  let existing = db.select().from(instruments).where(or(...identity)).get();
+  if (!existing) {
+    const named = db.select().from(instruments).where(eq(instruments.ticker, draft.ticker)).get();
+    if (named &&
+        (!named.yahooTicker || named.yahooTicker === draft.yahooTicker) &&
+        (!named.bursaCode || named.bursaCode === draft.bursaCode)) {
+      existing = named;
+    }
+  }
 
   if (existing) {
     if (addOnly) return "unchanged";
