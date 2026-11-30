@@ -65,7 +65,7 @@ const VERB_SPLIT = new RegExp(
   "(?:" +
     "['’]s?\\s+(?:ace\\s+market|main\\s+market|leap\\s+market|bursa\\s+malaysia)?\\s*(?:ipo|listing|debut)\\b|" +
     ",\\s+which\\b|" +
-    "\\s+\\b(?:sets?|prices?|launches?|unveils?|lowers?|inks?|signs?|seals?|adds?|gets?|formalises?|formalizes?|files?|proposed|posts?|logs?|reports?|aims?|plans?|targets?|eyes\\s+(?:ace|main|leap|bursa|ipo|listing|rm)|delays?|postpones?|puts?|shelves?|withdraws?|defers?|to\\s+raise|to\\s+launch|to\\s+list|ends?|closes?|opens?|debuts?|makes?|marks?|sinks?|falls?|rises?|gains?|surges?|slips?|dips?|stumbles?|jumps?|holds?|extends?|rebounds?|soars?|tumbles?|ipo|ace\\s+market|main\\s+market|leap\\s+market)\\b" +
+    "\\s+\\b(?:sets?|prices?|launches?|unveils?|lowers?|inks?|signs?|seals?|adds?|gets?|formalises?|formalizes?|files?|proposed|posts?|logs?|reports?|aims?|plans?|targets?|expects?|seeks?|hopes?|eyes\\s+(?:ace|main|leap|bursa|ipo|listing|rm)|delays?|postpones?|puts?|shelves?|withdraws?|defers?|to\\s+raise|to\\s+launch|to\\s+list|ends?|closes?|opens?|debuts?|makes?|marks?|sinks?|falls?|rises?|gains?|surges?|slips?|dips?|stumbles?|jumps?|holds?|extends?|rebounds?|soars?|tumbles?|ipo|ace\\s+market|main\\s+market|leap\\s+market)\\b" +
   ")",
   "i",
 );

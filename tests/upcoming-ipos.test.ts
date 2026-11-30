@@ -74,6 +74,7 @@ describe("upcoming IPOs", () => {
     expect(extractCompanyName("Stock Today: MyDCD Rises 7.78% After Weak ACE Market Debut")).toBe("MyDCD");
     expect(extractCompanyName("Emits, which makes antenna, launches ACE Market IPO at 16 sen per share")).toBe("Emits");
     expect(extractCompanyName("Advance Technologies seals underwriting deal ahead of ACE Market listing")).toBe("Advance Technologies");
+    expect(extractCompanyName("SCA Solutions expects to raise RM31.92mil from ACE Market IPO")).toBe("SCA Solutions");
   });
 
   it("filters out how-to guides, roundups, analyst valuations, and macro counts", () => {
