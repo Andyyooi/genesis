@@ -44,11 +44,13 @@ describe("upcoming IPOs", () => {
     expect(detectStage("Emits IPO oversubscribed by 6.43 times ahead of ACE Market debut")).toBe("launched");
     expect(detectStage("KK Mart sets Main Market IPO at 55 sen apiece to raise RM462 mil")).toBe("launched");
     expect(detectStage("Panda Eyes inks underwriting agreement with M&A Securities for ACE Market IPO")).toBe("preparing");
+    expect(detectStage("Example Co will debut on ACE Market on Dec 15")).toBe("preparing");
     expect(detectStage("Rosado puts ACE Market IPO on hold, citing market uncertainty")).toBe("delayed");
     expect(detectStage("Rosado delays ACE Market IPO launch following meltdown in data centre stocks")).toBe("delayed");
     expect(detectStage("Yes Group ends flat on ACE Market debut")).toBe("listed");
     expect(detectStage("KEB Makes Flat ACE Market Debut At IPO Price")).toBe("listed");
     expect(detectStage("Big Caring makes Main Market debut, targets 40-50 new outlets")).toBe("listed");
+    expect(detectStage("Big Caring rebounds to end above IPO price in debut on Bursa Malaysia’s Main Market")).toBe("listed");
     expect(detectStage("Impact Capital debuts at 45% premium on ACE Market")).toBe("listed");
   });
 
