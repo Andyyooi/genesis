@@ -6,6 +6,7 @@ import {
   persistFundamentalsQualityReport,
 } from "./fundamentals-quality";
 import { rescoreListedMarket, runMarketScan } from "./scan";
+import { refreshUniverse } from "./refresh-universe";
 
 async function main() {
   if (refuseSnapshotWrites("market scan / fundamentals ingest")) {
@@ -13,6 +14,12 @@ async function main() {
     return;
   }
   const mode = process.argv[2] ?? "scan";
+  if (mode === "universe") {
+    const report = await refreshUniverse(undefined, { addOnly: true });
+    if (report.fetched === 0) console.warn("Yahoo returned no eligible listings; keeping the existing universe.");
+    console.log(JSON.stringify(report, null, 2));
+    return;
+  }
   if (mode === "rescore") {
     console.log(JSON.stringify(rescoreListedMarket(), null, 2));
     return;

@@ -10,6 +10,7 @@ const jobs = vi.hoisted(() => ({
   importAnnouncementsCsv: vi.fn(() => ({ kind: "announcements" })),
   fillYahooAvailableAt: vi.fn(async () => ({ kind: "available-at" })),
   runMarketScan: vi.fn(async () => ({ kind: "scan" })),
+  refreshUniverse: vi.fn(async () => ({ fetched: 1, added: 1, inactivated: 0 })),
   rescoreListedMarket: vi.fn(() => ({ kind: "rescore" })),
   importYahooFundamentals: vi.fn(async () => ({
     failed: [],
@@ -61,6 +62,7 @@ vi.mock("@/market/scan", () => ({
   runMarketScan: jobs.runMarketScan,
   rescoreListedMarket: jobs.rescoreListedMarket,
 }));
+vi.mock("@/market/refresh-universe", () => ({ refreshUniverse: jobs.refreshUniverse }));
 vi.mock("@/market/ingest-fundamentals-yahoo", () => ({
   importYahooFundamentals: jobs.importYahooFundamentals,
 }));
@@ -109,9 +111,9 @@ function cliPath(file: string) {
   return realpathSync(resolve(file));
 }
 
-async function importModule(specifier: string, entryFile?: string) {
+async function importModule(specifier: string, entryFile?: string, args: string[] = []) {
   vi.resetModules();
-  process.argv = entryFile ? [originalArgv[0] ?? "node", cliPath(entryFile)] : originalArgv.slice();
+  process.argv = entryFile ? [originalArgv[0] ?? "node", cliPath(entryFile), ...args] : originalArgv.slice();
   return import(specifier);
 }
 
@@ -176,6 +178,7 @@ describe("CLI entrypoints", () => {
     expect(jobs.importAnnouncementsCsv).not.toHaveBeenCalled();
     expect(jobs.fillYahooAvailableAt).not.toHaveBeenCalled();
     expect(jobs.runMarketScan).not.toHaveBeenCalled();
+    expect(jobs.refreshUniverse).not.toHaveBeenCalled();
     expect(jobs.rescoreListedMarket).not.toHaveBeenCalled();
     expect(jobs.importYahooFundamentals).not.toHaveBeenCalled();
     expect(jobs.refreshAlertsForUniverse).not.toHaveBeenCalled();
@@ -187,6 +190,31 @@ describe("CLI entrypoints", () => {
     expect(jobs.getSqlite).not.toHaveBeenCalled();
     expect(jobs.getDb).not.toHaveBeenCalled();
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it("runs only listing discovery and prints its counts for market:universe", async () => {
+    await importModule("@/market/cli", "src/market/cli.ts", ["universe"]);
+    await settle();
+    expect(jobs.refreshUniverse).toHaveBeenCalledExactlyOnceWith(undefined, { addOnly: true });
+    expect(jobs.runMarketScan).not.toHaveBeenCalled();
+    expect(console.log).toHaveBeenCalledWith(JSON.stringify({ fetched: 1, added: 1, inactivated: 0 }, null, 2));
+  });
+
+  it("logs an empty screener result without failing market:universe", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    jobs.refreshUniverse.mockResolvedValueOnce({ fetched: 0, added: 0, inactivated: 0 });
+    await importModule("@/market/cli", "src/market/cli.ts", ["universe"]);
+    await settle();
+    expect(console.warn).toHaveBeenCalledWith("Yahoo returned no eligible listings; keeping the existing universe.");
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("reports a screener failure so the workflow can mark the optional step failed", async () => {
+    jobs.refreshUniverse.mockRejectedValueOnce(new Error("Yahoo unavailable"));
+    await importModule("@/market/cli", "src/market/cli.ts", ["universe"]);
+    await settle();
+    expect(console.error).toHaveBeenCalledWith("Yahoo unavailable");
+    expect(process.exitCode).toBe(1);
   });
 
   it("runs each directly launched CLI command once", async () => {
