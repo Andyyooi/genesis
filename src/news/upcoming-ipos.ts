@@ -38,7 +38,7 @@ const TTL_MS = 30 * 60 * 1000;
 const cache = new Map<string, { until: number; value: Headline[] }>();
 
 const IPO_SIGNAL = /\b(ipo|initial public offering|prospectus|underwrit\w*|oversubscribed|subscribed\s+\d|fully subscribed|ace[\s-]market|main[\s-]market|leap[\s-]market)\b/i;
-const IPO_ACTION = /\b(ipo|initial public offering|prospectus|underwrit\w*|oversubscribed|subscribed|debut|listing)\b/i;
+const IPO_ACTION = /\b(ipo|initial public offering|prospectus|underwrit\w*|oversubscribed|subscribed|debuts?|listings?)\b/i;
 const EXCLUDE_PATTERNS = [
   /^how to (?:invest|apply|buy)\b/i,
   /^ipo watch\b/i,
