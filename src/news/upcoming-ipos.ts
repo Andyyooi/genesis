@@ -204,10 +204,11 @@ function isReitAliasMatch(stemA: string, stemB: string): boolean {
   const longWords = long.split(" ").filter(Boolean);
   if (longWords.length < 2 || short.includes(" ")) return false;
   const first = longWords[0];
-  if (first.length < 2 || !short.startsWith(first)) return false;
+  if (first.length < 3 || !short.startsWith(first)) return false;
   const rest = short.slice(first.length);
+  if (rest === "") return true;
   const initials = longWords.slice(1).map((w) => w[0]).join("");
-  return rest.length >= 1 && (rest === initials || rest === `${initials}g` || rest === `${initials}h`);
+  return rest === initials || rest === `${initials}g` || rest === `${initials}h`;
 }
 
 function boardsCompatible(a: ClassifiedIpoHeadline[], b: ClassifiedIpoHeadline[]): boolean {
@@ -252,20 +253,24 @@ export function groupIpoHeadlines(items: ClassifiedIpoHeadline[], limit = 15): P
     else groups.set(groupKey, [item]);
   }
 
-  const merged = new Map<string, ClassifiedIpoHeadline[]>();
+  const merged: { id: string; keys: string[]; items: ClassifiedIpoHeadline[] }[] = [];
   for (const [key, list] of groups) {
-    const match = [...merged.entries()].find(([existingKey, existingList]) =>
-      shouldMergeGroups(existingKey, existingList, key, list),
+    const match = merged.find((bucket) =>
+      bucket.keys.some((existingKey) => shouldMergeGroups(existingKey, bucket.items, key, list)),
     );
-    if (match) match[1].push(...list);
-    else merged.set(key, [...list]);
+    if (match) {
+      match.keys.push(key);
+      match.items.push(...list);
+    } else {
+      merged.push({ id: key, keys: [key], items: [...list] });
+    }
   }
 
   const upcoming: IpoEntry[] = [];
   const delayed: IpoEntry[] = [];
   const recentDebuts: IpoEntry[] = [];
 
-  for (const [id, group] of merged) {
+  for (const { id, items: group } of merged) {
     const sorted = [...group].sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
     const stage = resolveGroupStage(sorted);
     const primary = sorted[0];

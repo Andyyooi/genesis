@@ -142,6 +142,7 @@ describe("upcoming IPOs", () => {
       headline("ACE Market-bound Yes Travel aims to raise RM16.54mil from IPO", "2026-11-04T07:00:00.000Z", "The Star", "yt-raise"),
       headline("IOIPG Malaysia REIT ends trading debut marginally below IPO price", "2026-11-25T08:00:00.000Z", "The Edge Malaysia", "ioi-1"),
       headline("IOI Properties Reit falls 4.4pct on Bursa Malaysia debut after RM2bil IPO", "2026-11-25T02:00:00.000Z", "NST Online", "ioi-2"),
+      headline("IOI REIT launches Main Market IPO at 96 sen apiece", "2026-11-03T08:00:00.000Z", "The Star", "ioi-3"),
     ];
 
     const grouped = groupIpoHeadlines(classifyIpoHeadlines(items));
@@ -151,7 +152,7 @@ describe("upcoming IPOs", () => {
     const yesEntry = grouped.recentDebuts.find((e) => e.company.includes("Yes"));
     expect(yesEntry?.moreHeadlines).toHaveLength(2);
     const ioiEntry = grouped.recentDebuts.find((e) => e.company.toLowerCase().includes("reit"));
-    expect(ioiEntry?.moreHeadlines).toHaveLength(1);
+    expect(ioiEntry?.moreHeadlines).toHaveLength(2);
     expect(ioiEntry?.amountToRaise).toBe("RM2 bil");
   });
 
