@@ -63,6 +63,7 @@ describe("upcoming IPOs", () => {
 
     expect(extractListingDate("Emits’ ACE Market IPO oversubscribed by 6.43 times ahead of Dec 1 listing")).toBe("Dec 1");
     expect(extractListingDate("KEB's IPO fully subscribed ahead of Nov 16 debut")).toBe("Nov 16");
+    expect(extractListingDate("KK Mart Targets Dec 15 Main Market Listing")).toBe("Dec 15");
     expect(extractListingDate("KK Mart sets Main Market IPO at 55 sen apiece")).toBeNull();
   });
 

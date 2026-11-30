@@ -110,7 +110,7 @@ export function extractAmountToRaise(title: string): string | null {
 
 export function extractListingDate(title: string): string | null {
   const m = title.match(
-    /\b(?:ahead of|for|on)\s+((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?)\s+(?:listing|debut)\b/i,
+    /\b(?:ahead of|for|on|targets?|sets?)\s+((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?)\s+(?:(?:main|ace|leap)[\s-]market\s+|bursa(?:\s+malaysia)?\s+)?(?:listing|debut)\b/i,
   );
   return m ? m[1].replace(/\s+/g, " ").trim() : null;
 }
