@@ -192,6 +192,24 @@ function pickDisplayCompany(items: ClassifiedIpoHeadline[]): string {
   return names.reduce((best, cur) => (cur.length > best.length && cur.length <= 32 ? cur : best), names[0]);
 }
 
+const GENERIC_ALIAS_WORDS = new Set([
+  "capital", "resources", "industrial", "industries", "technologies", "technology",
+  "solutions", "services", "engineering", "properties", "property", "international",
+  "global", "ventures", "partners", "energy", "market", "shares", "price", "profit",
+  "revenue", "growth", "expansion", "equity", "finance", "financial", "management",
+]);
+
+function isReitAliasMatch(stemA: string, stemB: string): boolean {
+  const [short, long] = stemA.length <= stemB.length ? [stemA, stemB] : [stemB, stemA];
+  const longWords = long.split(" ").filter(Boolean);
+  if (longWords.length < 2 || short.includes(" ")) return false;
+  const first = longWords[0];
+  if (first.length < 2 || !short.startsWith(first)) return false;
+  const rest = short.slice(first.length);
+  const initials = longWords.slice(1).map((w) => w[0]).join("");
+  return rest.length >= 1 && (rest === initials || rest === `${initials}g` || rest === `${initials}h`);
+}
+
 function boardsCompatible(a: ClassifiedIpoHeadline[], b: ClassifiedIpoHeadline[]): boolean {
   const boardA = a.find((i) => i.board)?.board ?? null;
   const boardB = b.find((i) => i.board)?.board ?? null;
@@ -204,13 +222,20 @@ function shouldMergeGroups(keyA: string, itemsA: ClassifiedIpoHeadline[], keyB: 
   if (keyA.endsWith(" reit") && keyB.endsWith(" reit")) {
     const stemA = keyA.slice(0, -5).trim();
     const stemB = keyB.slice(0, -5).trim();
-    if (stemA.length >= 3 && stemB.length >= 3 && stemA.slice(0, 3) === stemB.slice(0, 3)) return true;
+    if (isReitAliasMatch(stemA, stemB)) return true;
   }
   const [shorter, longer, shorterItems] =
     keyA.length < keyB.length ? [keyA, keyB, itemsA] : [keyB, keyA, itemsB];
   if (shorter.length >= 3 && longer.startsWith(`${shorter} `)) {
     const extraWords = longer.slice(shorter.length + 1).split(" ").filter((w) => w.length >= 3);
-    if (extraWords.length > 0 && extraWords.every((w) => shorterItems.some((i) => i.title.toLowerCase().includes(w)))) {
+    if (
+      extraWords.length > 0 &&
+      extraWords.every((w) => !GENERIC_ALIAS_WORDS.has(w)) &&
+      extraWords.every((w) => {
+        const re = new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+        return shorterItems.some((i) => re.test(i.title));
+      })
+    ) {
       return true;
     }
   }

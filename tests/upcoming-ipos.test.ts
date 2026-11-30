@@ -153,6 +153,20 @@ describe("upcoming IPOs", () => {
     expect(ioiEntry?.amountToRaise).toBe("RM2 bil");
   });
 
+  it("does not merge distinct REITs or unrelated issuers sharing generic words like capital", () => {
+    const items: Headline[] = [
+      headline("Sunway REIT launches Main Market IPO at RM1.00 apiece", "2026-11-20T08:00:00.000Z", "The Edge Malaysia", "sw-reit"),
+      headline("SunCon REIT launches Main Market IPO at RM1.20 apiece", "2026-11-21T08:00:00.000Z", "The Edge Malaysia", "sc-reit"),
+      headline("Apex ends flat on ACE Market debut after raising capital", "2026-11-25T08:00:00.000Z", "The Edge Malaysia", "apex-1"),
+      headline("Apex Capital inks underwriting deal for ACE Market IPO", "2026-11-24T08:00:00.000Z", "The Star", "apex-2"),
+    ];
+
+    const grouped = groupIpoHeadlines(classifyIpoHeadlines(items));
+
+    expect(grouped.upcoming.map((e) => e.company)).toEqual(["SunCon REIT", "Sunway REIT", "Apex Capital"]);
+    expect(grouped.recentDebuts.map((e) => e.company)).toEqual(["Apex"]);
+  });
+
   it("does not mistake a debut closing price for an IPO offer price", () => {
     const items = classifyIpoHeadlines([
       headline("Big Caring closes at RM1.09 on Main Market debut, one sen above IPO price", "2026-11-19T08:00:00.000Z"),
