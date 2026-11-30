@@ -44,8 +44,8 @@ const EXCLUDE_PATTERNS = [
   /^ipo watch\b/i,
   /\b(?:values|target price|fair value|initiates coverage)\b/i,
   /\b(?:post-ipo|months after ipo|year after ipo)\b/i,
-  /\bbursa malaysia\s+(?:targets|expects|sees|records|leads|aims for)\b.*\bipos?\b/i,
-  /\b(?:malaysia(?:'s|’s)?|bursa)\s+ipo\s+(?:pipeline|market|volume|activity|outlook|boom|count)\b/i,
+  /\bbursa malaysia\s+(?:targets|expects|sees|records|leads|aims for|logs|posts)\b.*\b(?:ipos?|listings?)\b/i,
+  /\b(?:malaysia(?:'s|’s)?|bursa)\s+(?:ipo|new\s+listing)\s+(?:pipeline|market|volume|activity|outlook|boom|count)\b/i,
 ];
 
 const DELAYED_PATTERN = /\b(delays?|postpones?|puts?\b.*\bon hold|on hold|shelves?|withdraws?|defers?|halts?|cancels?)\b/i;

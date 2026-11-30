@@ -84,6 +84,7 @@ describe("upcoming IPOs", () => {
     expect(isRelevantIpoHeadline("IPO Watch: KEB and MyDCD make their debut on ACE Market this week")).toBe(false);
     expect(isRelevantIpoHeadline("PublicInvest values ACE Market-bound SKA Capital at 70 sen")).toBe(false);
     expect(isRelevantIpoHeadline("Bursa Malaysia targets 60 IPOs in 2026")).toBe(false);
+    expect(isRelevantIpoHeadline("Bursa Malaysia records 20 new ACE Market listings")).toBe(false);
     expect(isRelevantIpoHeadline("KK Mart sets Main Market IPO at 55 sen apiece to raise RM462 mil")).toBe(true);
     expect(isRelevantIpoHeadline("Impact Capital debuts at 45% premium on ACE Market")).toBe(true);
   });
