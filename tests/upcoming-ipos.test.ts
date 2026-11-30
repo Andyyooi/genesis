@@ -131,6 +131,26 @@ describe("upcoming IPOs", () => {
     expect(grouped.recentDebuts[0].offerPrice).toBe("18 sen");
   });
 
+  it("merges trade-name and abbreviated REIT aliases so debuted issuers do not stay in upcoming", () => {
+    const items: Headline[] = [
+      headline("Yes Group ends flat on ACE Market debut", "2026-11-26T08:00:00.000Z", "The Edge Malaysia", "yg-debut"),
+      headline("Travel agency Yes Group launches ACE Market IPO at 18 sen per share", "2026-11-04T08:00:00.000Z", "The Edge Malaysia", "yg-launch"),
+      headline("ACE Market-bound Yes Travel aims to raise RM16.54mil from IPO", "2026-11-04T07:00:00.000Z", "The Star", "yt-raise"),
+      headline("IOIPG Malaysia REIT ends trading debut marginally below IPO price", "2026-11-25T08:00:00.000Z", "The Edge Malaysia", "ioi-1"),
+      headline("IOI Properties Reit falls 4.4pct on Bursa Malaysia debut after RM2bil IPO", "2026-11-25T02:00:00.000Z", "NST Online", "ioi-2"),
+    ];
+
+    const grouped = groupIpoHeadlines(classifyIpoHeadlines(items));
+
+    expect(grouped.upcoming).toEqual([]);
+    expect(grouped.recentDebuts).toHaveLength(2);
+    const yesEntry = grouped.recentDebuts.find((e) => e.company.includes("Yes"));
+    expect(yesEntry?.moreHeadlines).toHaveLength(2);
+    const ioiEntry = grouped.recentDebuts.find((e) => e.company.toLowerCase().includes("reit"));
+    expect(ioiEntry?.moreHeadlines).toHaveLength(1);
+    expect(ioiEntry?.amountToRaise).toBe("RM2 bil");
+  });
+
   it("does not mistake a debut closing price for an IPO offer price", () => {
     const items = classifyIpoHeadlines([
       headline("Big Caring closes at RM1.09 on Main Market debut, one sen above IPO price", "2026-11-19T08:00:00.000Z"),

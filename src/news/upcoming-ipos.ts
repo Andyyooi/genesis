@@ -192,6 +192,31 @@ function pickDisplayCompany(items: ClassifiedIpoHeadline[]): string {
   return names.reduce((best, cur) => (cur.length > best.length && cur.length <= 32 ? cur : best), names[0]);
 }
 
+function boardsCompatible(a: ClassifiedIpoHeadline[], b: ClassifiedIpoHeadline[]): boolean {
+  const boardA = a.find((i) => i.board)?.board ?? null;
+  const boardB = b.find((i) => i.board)?.board ?? null;
+  return !boardA || !boardB || boardA === boardB;
+}
+
+function shouldMergeGroups(keyA: string, itemsA: ClassifiedIpoHeadline[], keyB: string, itemsB: ClassifiedIpoHeadline[]): boolean {
+  if (keyA.startsWith("headline:") || keyB.startsWith("headline:")) return false;
+  if (!boardsCompatible(itemsA, itemsB)) return false;
+  if (keyA.endsWith(" reit") && keyB.endsWith(" reit")) {
+    const stemA = keyA.slice(0, -5).trim();
+    const stemB = keyB.slice(0, -5).trim();
+    if (stemA.length >= 3 && stemB.length >= 3 && stemA.slice(0, 3) === stemB.slice(0, 3)) return true;
+  }
+  const [shorter, longer, shorterItems] =
+    keyA.length < keyB.length ? [keyA, keyB, itemsA] : [keyB, keyA, itemsB];
+  if (shorter.length >= 3 && longer.startsWith(`${shorter} `)) {
+    const extraWords = longer.slice(shorter.length + 1).split(" ").filter((w) => w.length >= 3);
+    if (extraWords.length > 0 && extraWords.every((w) => shorterItems.some((i) => i.title.toLowerCase().includes(w)))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function groupIpoHeadlines(items: ClassifiedIpoHeadline[], limit = 15): Pick<UpcomingIposFeed, "upcoming" | "delayed" | "recentDebuts"> {
   const groups = new Map<string, ClassifiedIpoHeadline[]>();
   for (const item of items) {
@@ -202,11 +227,20 @@ export function groupIpoHeadlines(items: ClassifiedIpoHeadline[], limit = 15): P
     else groups.set(groupKey, [item]);
   }
 
+  const merged = new Map<string, ClassifiedIpoHeadline[]>();
+  for (const [key, list] of groups) {
+    const match = [...merged.entries()].find(([existingKey, existingList]) =>
+      shouldMergeGroups(existingKey, existingList, key, list),
+    );
+    if (match) match[1].push(...list);
+    else merged.set(key, [...list]);
+  }
+
   const upcoming: IpoEntry[] = [];
   const delayed: IpoEntry[] = [];
   const recentDebuts: IpoEntry[] = [];
 
-  for (const [id, group] of groups) {
+  for (const [id, group] of merged) {
     const sorted = [...group].sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
     const stage = resolveGroupStage(sorted);
     const primary = sorted[0];
