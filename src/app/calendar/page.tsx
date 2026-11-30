@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, ne } from "drizzle-orm";
 import { CalendarAgenda } from "@/components/calendar-agenda";
+import { UpcomingIposSection } from "@/components/upcoming-ipos";
 import { getDb } from "@/db/client";
 import { loadDividendCoverage } from "@/db/dividends";
 import { loadWatchlistMembership } from "@/db/queries";
@@ -44,10 +45,15 @@ export default function CalendarPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-[88rem] flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
-      <header>
-        <p className="section-kicker mb-2">COMPANY CALENDAR</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Dividends and results dates</h1>
-        <p className="mt-2 text-muted-foreground">See when companies plan to pay dividends or release their financial results.</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="section-kicker mb-2">COMPANY CALENDAR</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Dividends, results and upcoming IPOs</h1>
+          <p className="mt-2 text-muted-foreground">See when companies plan to pay dividends, release financial results, or list on Bursa Malaysia.</p>
+        </div>
+        <a href="#upcoming-ipos" className="text-sm font-medium underline underline-offset-4">
+          Jump to upcoming IPOs
+        </a>
       </header>
       <CalendarAgenda
         stocks={stocks}
@@ -55,6 +61,7 @@ export default function CalendarPage() {
         checkedOn={checkedAt ? malaysiaMarketDate(new Date(checkedAt)) : null}
         incomplete={refresh?.status === "SOURCE_FAILED" || refresh?.status === "PARTIAL"}
       />
+      <UpcomingIposSection />
     </main>
   );
 }

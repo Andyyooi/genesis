@@ -1,0 +1,148 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  classifyIpoHeadlines,
+  detectBoard,
+  detectStage,
+  extractAmountToRaise,
+  extractCompanyName,
+  extractListingDate,
+  extractOfferPrice,
+  groupIpoHeadlines,
+  ipoFeedUrl,
+  isRelevantIpoHeadline,
+  loadUpcomingIpos,
+  resetIpoCacheForTests,
+} from "../src/news/upcoming-ipos";
+import type { Headline } from "../src/news/google-news";
+
+const headline = (title: string, publishedAt: string, source = "The Edge Malaysia", id = title): Headline => ({
+  title,
+  source,
+  link: `https://news.google.com/articles/${encodeURIComponent(id)}`,
+  publishedAt,
+});
+
+describe("upcoming IPOs", () => {
+  beforeEach(() => resetIpoCacheForTests());
+
+  it("builds a Malaysia Google News RSS feed URL", () => {
+    const url = ipoFeedUrl();
+    expect(url).toContain("https://news.google.com/rss/search?");
+    expect(url).toContain("gl=MY");
+    expect(url).toContain("hl=en-MY");
+    expect(url).toContain("when%3A30d");
+  });
+
+  it("detects Bursa Malaysia market boards", () => {
+    expect(detectBoard("KK Mart sets Main Market IPO at 55 sen apiece")).toBe("Main Market");
+    expect(detectBoard("Emits launches ACE Market IPO at 16 sen per share")).toBe("ACE Market");
+    expect(detectBoard("Example Co eyes LEAP Market listing")).toBe("LEAP Market");
+    expect(detectBoard("Company plans Bursa Malaysia IPO")).toBeNull();
+  });
+
+  it("classifies IPO stages without confusing 'ahead of debut' with listed", () => {
+    expect(detectStage("Emits IPO oversubscribed by 6.43 times ahead of ACE Market debut")).toBe("launched");
+    expect(detectStage("KK Mart sets Main Market IPO at 55 sen apiece to raise RM462 mil")).toBe("launched");
+    expect(detectStage("Panda Eyes inks underwriting agreement with M&A Securities for ACE Market IPO")).toBe("preparing");
+    expect(detectStage("Rosado puts ACE Market IPO on hold, citing market uncertainty")).toBe("delayed");
+    expect(detectStage("Rosado delays ACE Market IPO launch following meltdown in data centre stocks")).toBe("delayed");
+    expect(detectStage("Yes Group ends flat on ACE Market debut")).toBe("listed");
+    expect(detectStage("KEB Makes Flat ACE Market Debut At IPO Price")).toBe("listed");
+    expect(detectStage("Big Caring makes Main Market debut, targets 40-50 new outlets")).toBe("listed");
+  });
+
+  it("extracts offer price, target raise, and mentioned listing date when stated", () => {
+    expect(extractOfferPrice("KK Mart sets Main Market IPO at 55 sen apiece")).toBe("55 sen");
+    expect(extractOfferPrice("Big Caring sets Main Market IPO at RM1.08 apiece")).toBe("RM1.08");
+    expect(extractOfferPrice("IOIPG REIT lowers IPO price to 91 sen")).toBe("91 sen");
+    expect(extractOfferPrice("Panda Eyes inks underwriting deal for ACE Market IPO")).toBeNull();
+
+    expect(extractAmountToRaise("EMPG Group to raise RM34.05mil from IPO ahead of ACE Market listing")).toBe("RM34.05 mil");
+    expect(extractAmountToRaise("Big Caring to launch Main Market IPO to raise some RM2.45b")).toBe("RM2.45 bil");
+    expect(extractAmountToRaise("Panda Eyes inks underwriting deal")).toBeNull();
+
+    expect(extractListingDate("Emits’ ACE Market IPO oversubscribed by 6.43 times ahead of Dec 1 listing")).toBe("Dec 1");
+    expect(extractListingDate("KEB's IPO fully subscribed ahead of Nov 16 debut")).toBe("Nov 16");
+    expect(extractListingDate("KK Mart sets Main Market IPO at 55 sen apiece")).toBeNull();
+  });
+
+  it("extracts clean company names across Malaysian headline formats", () => {
+    expect(extractCompanyName("Mechanical engineering firm SCA Solutions launches ACE Market IPO at 28 sen per share")).toBe("SCA Solutions");
+    expect(extractCompanyName("ACE Market-bound Yes Travel aims to raise RM16.54mil from IPO")).toBe("Yes Travel");
+    expect(extractCompanyName("Panda Eyes inks underwriting deal for ACE Market IPO")).toBe("Panda Eyes");
+    expect(extractCompanyName("Parkland: Regulator green-lights Main Market IPO")).toBe("Parkland");
+    expect(extractCompanyName("Stock Today: MyDCD Rises 7.78% After Weak ACE Market Debut")).toBe("MyDCD");
+    expect(extractCompanyName("Emits, which makes antenna, launches ACE Market IPO at 16 sen per share")).toBe("Emits");
+    expect(extractCompanyName("Advance Technologies seals underwriting deal ahead of ACE Market listing")).toBe("Advance Technologies");
+  });
+
+  it("filters out how-to guides, roundups, analyst valuations, and macro counts", () => {
+    expect(isRelevantIpoHeadline("How to Invest Big Caring Group IPO Malaysia 2026")).toBe(false);
+    expect(isRelevantIpoHeadline("IPO Watch: KEB and MyDCD make their debut on ACE Market this week")).toBe(false);
+    expect(isRelevantIpoHeadline("PublicInvest values ACE Market-bound SKA Capital at 70 sen")).toBe(false);
+    expect(isRelevantIpoHeadline("Bursa Malaysia targets 60 IPOs in 2026")).toBe(false);
+    expect(isRelevantIpoHeadline("KK Mart sets Main Market IPO at 55 sen apiece to raise RM462 mil")).toBe(true);
+  });
+
+  it("groups coverage by company, merges facts, and moves debuted or delayed IPOs out of upcoming", () => {
+    const items: Headline[] = [
+      headline("KK Mart sets Main Market IPO at 55 sen apiece to raise RM462 mil", "2026-11-26T02:49:14.000Z", "The Edge Malaysia", "kk1"),
+      headline("KK Mart signs retail underwriting deal with Maybank IB ahead of Main Market IPO", "2026-11-16T08:00:00.000Z", "The Star", "kk2"),
+      headline("Emits’ ACE Market IPO oversubscribed by 6.43 times ahead of Dec 1 listing", "2026-11-23T09:35:06.000Z", "The Edge Malaysia", "em1"),
+      headline("Emits launches ACE Market IPO at 16 sen per share", "2026-11-06T08:00:00.000Z", "The Edge Malaysia", "em2"),
+      headline("Panda Eyes inks underwriting deal for ACE Market IPO", "2026-11-12T08:00:00.000Z", "The Star", "pe1"),
+      headline("Rosado puts ACE Market IPO on hold, citing market uncertainty", "2026-11-27T08:00:00.000Z", "The Malaysian Reserve", "ro2"),
+      headline("Rosado inks underwriting deal for ACE Market IPO", "2026-11-06T08:00:00.000Z", "The Star", "ro1"),
+      headline("Yes Group ends flat on ACE Market debut", "2026-11-26T08:00:00.000Z", "The Edge Malaysia", "yg2"),
+      headline("Yes Group prices ACE Market IPO at 18 sen", "2026-11-03T08:00:00.000Z", "NST Online", "yg1"),
+    ];
+
+    const grouped = groupIpoHeadlines(classifyIpoHeadlines(items));
+
+    expect(grouped.upcoming.map((e) => e.company)).toEqual(["KK Mart", "Emits", "Panda Eyes"]);
+    expect(grouped.upcoming[0]).toMatchObject({
+      company: "KK Mart",
+      board: "Main Market",
+      stage: "launched",
+      offerPrice: "55 sen",
+      amountToRaise: "RM462 mil",
+    });
+    expect(grouped.upcoming[0].moreHeadlines).toHaveLength(1);
+    expect(grouped.upcoming[1]).toMatchObject({
+      company: "Emits",
+      board: "ACE Market",
+      stage: "launched",
+      offerPrice: "16 sen",
+      listingDate: "Dec 1",
+    });
+    expect(grouped.upcoming[2]).toMatchObject({
+      company: "Panda Eyes",
+      board: "ACE Market",
+      stage: "preparing",
+    });
+
+    expect(grouped.delayed.map((e) => e.company)).toEqual(["Rosado"]);
+    expect(grouped.delayed[0].moreHeadlines).toHaveLength(1);
+
+    expect(grouped.recentDebuts.map((e) => e.company)).toEqual(["Yes Group"]);
+    expect(grouped.recentDebuts[0].offerPrice).toBe("18 sen");
+  });
+
+  it("does not mistake a debut closing price for an IPO offer price", () => {
+    const items = classifyIpoHeadlines([
+      headline("Big Caring closes at RM1.09 on Main Market debut, one sen above IPO price", "2026-11-19T08:00:00.000Z"),
+    ]);
+    expect(items[0].stage).toBe("listed");
+    expect(items[0].offerPrice).toBeNull();
+  });
+
+  it("returns a friendly error when the news source is unavailable", async () => {
+    const result = await loadUpcomingIpos(async () => {
+      throw new Error("network down");
+    });
+    expect(result.error).toContain("unavailable");
+    expect(result.upcoming).toEqual([]);
+    expect(result.delayed).toEqual([]);
+    expect(result.recentDebuts).toEqual([]);
+  });
+});
