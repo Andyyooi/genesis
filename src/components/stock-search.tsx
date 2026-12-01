@@ -1,6 +1,6 @@
 "use client";
 
-import { Combobox } from "@base-ui/react/combobox";
+import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -38,42 +38,43 @@ export function StockSearch() {
     : !result.items.length ? "No matching stocks. Try a different name or code."
     : null;
 
-  return <Combobox.Root
+  function openStock(item: StockSearchResult) {
+    setInput("");
+    setResponse(undefined);
+    router.push(`/stock/${encodeURIComponent(item.ticker)}`);
+  }
+
+  return <Autocomplete.Root
     items={result?.items ?? []}
     filter={null}
-    autoHighlight
-    value={null}
-    inputValue={input}
-    onInputValueChange={setInput}
-    itemToStringLabel={(item: StockSearchResult) => item.ticker}
-    onValueChange={(item) => {
-      if (!item) return;
-      setInput("");
-      setResponse(undefined);
-      router.push(`/stock/${encodeURIComponent(item.ticker)}`);
+    autoHighlight="always"
+    value={input}
+    onValueChange={(value, { reason }) => {
+      if (reason !== "item-press") setInput(value);
     }}
+    itemToStringValue={(item: StockSearchResult) => item.ticker}
   >
-    <Combobox.InputGroup className="relative order-2 w-full sm:order-none sm:w-60 xl:w-52">
+    <Autocomplete.InputGroup className="relative order-2 w-full sm:order-none sm:w-60 xl:w-52">
       <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-      <Combobox.Input
+      <Autocomplete.Input
         aria-label="Search stocks"
         placeholder="Search stocks…"
         maxLength={100}
         className="h-10 w-full rounded-lg border bg-background pr-3 pl-9 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
       />
-    </Combobox.InputGroup>
-    <Combobox.Portal>
-      <Combobox.Positioner className="z-50" sideOffset={6}>
-        <Combobox.Popup className="w-[max(18rem,var(--anchor-width))] max-w-[var(--available-width)] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl">
-          {status && <Combobox.Status className="px-3 py-3 text-sm text-muted-foreground">{status}</Combobox.Status>}
-          <Combobox.List className="max-h-[min(20rem,var(--available-height))] overflow-y-auto overscroll-contain">
-            {(item: StockSearchResult) => <Combobox.Item key={item.ticker} value={item} className="flex cursor-pointer flex-col px-3 py-2 text-sm data-highlighted:bg-accent data-highlighted:text-accent-foreground">
+    </Autocomplete.InputGroup>
+    <Autocomplete.Portal>
+      <Autocomplete.Positioner className="z-50" sideOffset={6}>
+        <Autocomplete.Popup className="w-[max(18rem,var(--anchor-width))] max-w-[var(--available-width)] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl">
+          {status && <Autocomplete.Status className="px-3 py-3 text-sm text-muted-foreground">{status}</Autocomplete.Status>}
+          <Autocomplete.List className="max-h-[min(20rem,var(--available-height))] overflow-y-auto overscroll-contain">
+            {(item: StockSearchResult) => <Autocomplete.Item key={item.ticker} value={item} onClick={() => openStock(item)} className="flex cursor-pointer flex-col px-3 py-2 text-sm data-highlighted:bg-accent data-highlighted:text-accent-foreground">
               <span className="font-semibold">{item.ticker}{item.bursaCode && <span className="ml-2 font-normal text-muted-foreground">{item.bursaCode}</span>}</span>
               {item.name !== item.ticker && <span className="wrap-break-word text-xs text-muted-foreground">{item.name}</span>}
-            </Combobox.Item>}
-          </Combobox.List>
-        </Combobox.Popup>
-      </Combobox.Positioner>
-    </Combobox.Portal>
-  </Combobox.Root>;
+            </Autocomplete.Item>}
+          </Autocomplete.List>
+        </Autocomplete.Popup>
+      </Autocomplete.Positioner>
+    </Autocomplete.Portal>
+  </Autocomplete.Root>;
 }
