@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { backupJson, holdingValue, mergeHolding, parseBackup, totalYearlyDividends, validateHolding, yearlyHoldingDividends, type Holding } from "@/lib/holdings";
+import { backupJson, holdingDividendYields, holdingValue, mergeHolding, parseBackup, totalYearlyDividends, validateHolding, yearlyHoldingDividends, type Holding } from "@/lib/holdings";
 import { refreshPortfolio, savePortfolio, usePortfolio } from "@/components/holdings-store";
 import type { DividendBasis } from "@/lib/dividend-yield";
 import { formatMyr } from "@/lib/format-myr";
@@ -130,9 +130,7 @@ export function Holdings() {
       {data?.watchesUnavailable && <p role="status" className="text-sm">Price watches couldn’t be checked right now.</p>}
       <ul className="space-y-4">{holdings.map(({ h, quote: q, value: v, dividend }) => {
           const flags = q?.signals.filter(signal => isOwnedStockSignal(signal.kind)) ?? [];
-          const yieldPct = q?.annualDividend && q.price !== null && Number.isFinite(q.price) && q.price > 0
-            ? 100 * q.annualDividend.perShare / q.price
-            : null;
+          const yields = holdingDividendYields(q?.annualDividend ?? null, q?.price ?? null, h.averagePrice);
           return <li key={h.ticker} className="market-card min-w-0 p-5 text-sm [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 flex-1"><Link className="font-semibold underline" href={`/stock/${encodeURIComponent(h.ticker)}`}>{h.ticker}</Link><p className="mt-1 text-muted-foreground">{data?.universe.find(s => s.ticker === h.ticker)?.name}</p></div>
@@ -146,13 +144,12 @@ export function Holdings() {
             {flags.length > 0 && <ul aria-label="Stock changes" className="mt-3 space-y-2 border-l-2 border-primary pl-3">
               {flags.map(flag => <li key={flag.kind}><strong>{flag.title}</strong>{flag.date && <span className="ml-2 text-xs text-muted-foreground">{flag.date}</span>}<p>{flag.why}</p></li>)}
             </ul>}
-            <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4 xl:grid-cols-8">
+            <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4 xl:grid-cols-5">
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Estimated yearly dividends</dt>
                 <dd className="mt-1 font-medium">
                   {dividend !== null && q?.annualDividend ? <details>
                     <summary className="cursor-pointer text-emerald-700 dark:text-emerald-300">{formatMyr(dividend)}</summary>
                     <p className="mt-1 text-xs font-normal text-muted-foreground">{priceText(q.annualDividend.perShare)} per share. {q.annualDividend.label} · {q.annualDividend.date}.</p>
-                    {yieldPct !== null ? <p className="mt-1 text-xs font-normal text-muted-foreground">Dividend yield: {yieldPct.toFixed(1)}% at the last close.</p> : null}
                   </details> : q ? "No dividend data" : "Dividend data not loaded"}
                 </dd>
               </div>
@@ -163,6 +160,8 @@ export function Holdings() {
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Market value</dt><dd className="mt-1 font-medium">{v.value === null ? "Unavailable" : formatMyr(v.value)}</dd></div>
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Gain RM / %</dt><dd className={`mt-1 font-medium ${v.gain !== null && v.gain < 0 ? "text-red-600 dark:text-red-300" : ""}`}>{v.gain === null ? "Unavailable" : formatMyr(v.gain)}<span className="block">{v.gainPercent === null ? "" : `${v.gainPercent.toFixed(2)}%`}</span></dd></div>
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Genesis score</dt><dd className="mt-1 font-medium">{formatScore100(q?.score ?? null)}</dd></div>
+              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Current dividend yield</dt><dd className="mt-1 font-medium">{yields.current === null ? "Unavailable" : `${yields.current.toFixed(1)}%`}<span className="mt-1 block text-xs font-normal text-muted-foreground">At the last saved price</span></dd></div>
+              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Dividend yield on what you paid</dt><dd className="mt-1 font-medium">{yields.onCost === null ? "Unavailable" : `${yields.onCost.toFixed(1)}%`}<span className="mt-1 block text-xs font-normal text-muted-foreground">{q && yields.onCost === null ? "Needs 12 months of dividend history" : "Last 12 months vs your average buy price"}</span></dd></div>
             </dl>
             <div className="mt-4 border-t pt-3">{q ? q.warnings.length ? <details><summary className="cursor-pointer text-amber-700 dark:text-amber-300">{q.warnings.length} warnings to review</summary><ul className="mt-2 list-disc space-y-2 pl-4">{q.warnings.map(w => <li key={w}>{w}</li>)}</ul></details> : "No published warnings" : "Loading research…"}</div>
           </li>;

@@ -12,6 +12,7 @@ export type LineItems = {
   cash: number | null;
   ocf: number | null;
   capex: number | null;
+  cashDividendsPaid?: number | null;
   shares: number | null;
   dividendPerShare: number | null;
   /** Reported NAV / unit. Missing stays null — never invented. */

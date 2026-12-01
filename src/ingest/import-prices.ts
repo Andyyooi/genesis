@@ -117,14 +117,19 @@ export async function importYahooPrices(
       const today = refreshTime.toISOString().slice(0, 10);
       const latestClose = latest && latest <= today && yahooBarDateUtc(latest) !== null ? latest : null;
       const dividendStart = offsetDays(latestClose ?? today, -380);
+      const historyStart = offsetDays(today, -5 * 366);
       const incremental = priceRangeSince(latest, refreshTime);
       const coverage = range === "auto" ? loadDividendDates(instrument.id) : undefined;
-      const needsBackfill = range === "auto" && (latestClose !== null || startDate !== undefined) &&
-        (!coverage || coverage.symbol !== yahooTicker.toUpperCase() || coverage.from > offsetDays(dividendStart, 10) ||
-          coverage.through < offsetDays(today, -3));
-      const requestStart = needsBackfill && (!startDate || startDate > dividendStart) ? dividendStart : startDate;
+      const needsHistory = range === "auto" &&
+        (coverage?.symbol !== yahooTicker.toUpperCase() || !coverage.longHistoryRequested);
+      const recoveryStart = needsHistory ? historyStart
+        : range === "auto" && coverage && coverage.through < offsetDays(today, -3) ? dividendStart : undefined;
+      const requestStart = recoveryStart && (!startDate || startDate > recoveryStart) ? recoveryStart : startDate;
       const fetched = await fetchYahooDailyBars(yahooTicker, requestStart ? { startDate: requestStart } : range === "auto" ? incremental : range);
-      let accepted = fetched.filter((bar) => usableYahooDailyBar(bar) && bar.barDate !== openSession);
+      const priceBackfill = latestClose || startDate ? dividendStart : offsetDays(today, -2 * 366);
+      const priceStart = startDate && startDate < priceBackfill ? startDate : priceBackfill;
+      let accepted = fetched.filter((bar) => usableYahooDailyBar(bar) && bar.barDate !== openSession &&
+        (!needsHistory || bar.barDate >= priceStart));
       const dividendFetches = [fetched.dividendCoverage];
       const recentWindowStart = accepted.some((bar) => bar.split)
         ? recentYahooWindowStart(instrument.id)
@@ -144,8 +149,10 @@ export async function importYahooPrices(
         if (openSession) partialBarsRemoved += removeInProgressBar(instrument.id, openSession);
         const plan = planYahooPriceWrites(instrument.ticker, accepted, storedYahooBars(instrument.id), retrievedAt, startDate !== undefined, splitWindowStart);
         for (const bar of plan.write) writePriceBar(instrument.id, bar, retrievedAt);
-        for (const dividends of dividendFetches) {
-          if (dividends?.currency === instrument.currency) saveDividendCoverage(instrument.id, dividends, retrievedAt);
+        for (const [index, dividends] of dividendFetches.entries()) {
+          if (dividends?.currency === instrument.currency) {
+            saveDividendCoverage(instrument.id, dividends, retrievedAt, index === 0 && needsHistory);
+          }
         }
         return plan;
       })();

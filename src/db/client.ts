@@ -253,6 +253,7 @@ function ensureSchema(sqlite: Database.Database) {
   addColumn(sqlite, "financial_periods", "fiscal_period", "TEXT");
   addColumn(sqlite, "financial_periods", "filing_date", "TEXT");
   addColumn(sqlite, "financial_periods", "available_at_source", "TEXT");
+  addColumn(sqlite, "dividend_coverage", "long_history_requested", "INTEGER NOT NULL DEFAULT 0");
   sqlite.exec(
     "UPDATE instruments SET watchlist = 1 WHERE watchlist IS NULL OR (watchlist = 0 AND universe_source IS NULL)",
   );

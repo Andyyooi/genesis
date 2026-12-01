@@ -77,6 +77,7 @@ const TIMESERIES_FIELDS: { key: string; line: keyof LineItems; abs?: boolean }[]
   { key: "annualCashAndCashEquivalents", line: "cash" },
   { key: "annualOperatingCashFlow", line: "ocf" },
   { key: "annualCapitalExpenditure", line: "capex", abs: true },
+  { key: "annualCashDividendsPaid", line: "cashDividendsPaid", abs: true },
   { key: "annualShareIssued", line: "shares" },
   { key: "annualTotalAssets", line: "totalAssets" },
 ];

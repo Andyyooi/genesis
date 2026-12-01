@@ -1,3 +1,5 @@
+import { TRAILING_DIVIDEND_BASIS, type DividendBasis } from "@/lib/dividend-yield";
+
 export type Holding = { ticker: string; shares: number; averagePrice: number };
 export const HOLDINGS_KEY = "genesis.holdings.v1";
 
@@ -40,6 +42,19 @@ export function yearlyHoldingDividends(shares: number, annualCashPerShare: numbe
   if (annualCashPerShare === null) return null;
   const income = shares * annualCashPerShare;
   return Number.isFinite(income) ? income : null;
+}
+
+export function holdingDividendYields(dividend: DividendBasis | null, currentPrice: number | null, averagePrice: number) {
+  const yieldPercent = (price: number | null) => {
+    if (!dividend || !Number.isFinite(dividend.perShare) || dividend.perShare < 0 ||
+        price === null || !Number.isFinite(price) || price <= 0) return null;
+    const percent = dividend.perShare / price * 100;
+    return Number.isFinite(percent) ? percent : null;
+  };
+  return {
+    current: yieldPercent(currentPrice),
+    onCost: dividend?.label === TRAILING_DIVIDEND_BASIS ? yieldPercent(averagePrice) : null,
+  };
 }
 
 export function totalYearlyDividends(estimates: readonly (number | null)[]) {

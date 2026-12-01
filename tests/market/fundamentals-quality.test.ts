@@ -31,6 +31,18 @@ describe("line-item merge", () => {
 });
 
 describe("yahoo timeseries parse", () => {
+  it("stores annual cash payouts as positive amounts and preserves reported zero", () => {
+    const payout = (asOfDate: string, raw: number, periodType = "12M") => ({
+      asOfDate, periodType, reportedValue: { raw },
+    });
+    const rows = parseYahooTimeseries({ timeseries: { result: [{
+      annualCashDividendsPaid: [payout("2023-12-31", -25), payout("2024-12-31", 0),
+        payout("2025-03-31", -7, "3M")],
+    }] } }, "yahoo-timeseries");
+    expect(rows.map(row => row.lineItems.cashDividendsPaid)).toEqual([25, 0]);
+    expect(mergeLineItems(emptyLineItems(), rows[0].lineItems).cashDividendsPaid).toBe(25);
+  });
+
   it("maps annual 12M points and takes abs capex", () => {
     const periods = parseYahooTimeseries(
       {

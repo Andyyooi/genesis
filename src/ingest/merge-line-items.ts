@@ -10,6 +10,7 @@ const KEYS: (keyof LineItems)[] = [
   "cash",
   "ocf",
   "capex",
+  "cashDividendsPaid",
   "shares",
   "dividendPerShare",
   "navPerShare",

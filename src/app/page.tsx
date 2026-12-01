@@ -10,6 +10,7 @@ import {
 import { Disclosure } from "@/components/research/disclosure";
 import { DashboardFilters } from "@/components/research/dashboard-filters";
 import { TopPicks } from "@/components/research/top-picks";
+import { SteadyDividends } from "@/components/research/steady-dividends";
 import { PriceCheckCard } from "@/components/research/price-check-card";
 import { ResearchWorkspace } from "@/components/research/research-workspace";
 import { loadRecentAlerts } from "@/alerts/refresh";
@@ -331,6 +332,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           aria-label="Research context"
         >
           <PriceCheckCard report={priceCheck.report} fromRefresh={priceCheck.fromRefresh} />
+          <SteadyDividends />
           <TopPicks key={JSON.stringify(topPicksOptions)} options={topPicksOptions} preservedParams={topPicksPreservedParams} />
           <section className="market-card p-5">
             <div className="mb-4 flex items-center gap-2">
