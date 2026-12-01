@@ -52,12 +52,17 @@ export function loadSteadyDividends(asOf = new Date().toISOString(), limit = 5) 
       AND i.listing_status = 'listed' AND i.instrument_type IN ('COMMON_STOCK', 'REIT') AND i.currency = 'MYR'
     ORDER BY i.id, f.period_end DESC, f.source`).all(offsetDays(asOf, -6 * 366)) as AnnualRow[];
   const companies = new Map<number, { id: number; ticker: string; name: string; annuals: Map<string, AnnualCash> }>();
-  for (const row of usableAccounts(rows, asOf, loadScoringConfig().reporting_lag_months)) {
+  const lagMonths = loadScoringConfig().reporting_lag_months;
+  for (const row of usableAccounts(rows, asOf, lagMonths)) {
     const { id, ticker, name, periodEnd } = row;
     const company = companies.get(id) ?? { id, ticker, name, annuals: new Map() };
     companies.set(id, company);
     const current = company.annuals.get(periodEnd);
-    const { ocf, capex, cashDividendsPaid } = parseLineItemsJson(row.lineItemsJson);
+    const items = parseLineItemsJson(row.lineItemsJson);
+    const yahoo = items.yahooDividendCashFlow;
+    const cashFlow = items.cashDividendsPaid == null && yahoo &&
+      usableAccounts([{ periodEnd, availableAt: yahoo.availableAt }], asOf, lagMonths).length ? yahoo : items;
+    const { ocf, capex, cashDividendsPaid } = cashFlow;
     if (current && (current.cashDividendsPaid != null || cashDividendsPaid == null)) continue;
     company.annuals.set(periodEnd, {
       periodEnd, fiscalYear: row.fiscalYear ?? Number(periodEnd.slice(0, 4)), ocf, capex, cashDividendsPaid,

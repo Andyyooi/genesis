@@ -1,5 +1,14 @@
 import type { LineItems } from "@/ingest/types";
 
+type StoredLineItems = LineItems & {
+  yahooDividendCashFlow?: {
+    cashDividendsPaid: number;
+    ocf: number | null;
+    capex: number | null;
+    availableAt: string | null;
+  };
+};
+
 const KEYS: (keyof LineItems)[] = [
   "grossProfit", "ebit", "currentAssets", "currentLiabilities", "longTermDebt",
   "revenue",
@@ -46,10 +55,10 @@ export function mergeLineItems(existing: LineItems, incoming: LineItems): LineIt
   return next;
 }
 
-export function parseLineItemsJson(raw: string | null | undefined): LineItems {
+export function parseLineItemsJson(raw: string | null | undefined): StoredLineItems {
   if (!raw) return emptyLineItems();
   try {
-    return { ...emptyLineItems(), ...(JSON.parse(raw) as Partial<LineItems>) };
+    return { ...emptyLineItems(), ...(JSON.parse(raw) as Partial<StoredLineItems>) };
   } catch {
     return emptyLineItems();
   }

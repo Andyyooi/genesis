@@ -8,6 +8,7 @@ import { getDb } from "@/db/client";
 import { financialPeriods, instruments, priceBars } from "@/db/schema";
 import { emptyLineItems } from "@/ingest/merge-line-items";
 import { importYahooFundamentals } from "@/market/ingest-fundamentals-yahoo";
+import { loadSteadyDividends } from "@/opportunities/steady-dividends";
 import type { FundamentalPeriodDraft, FundamentalProvider } from "@/providers/types";
 import { runDailyRefresh } from "@/refresh/daily";
 import {
@@ -199,6 +200,40 @@ describe("importYahooFundamentals freshness gate", () => {
     if (tempDir) rmSync(tempDir, { recursive: true, force: true });
     if (PREV_PATH === undefined) delete process.env.BURSA_SQLITE_PATH;
     else process.env.BURSA_SQLITE_PATH = PREV_PATH;
+  });
+
+  it("retains same-year Yahoo dividend and cash-flow evidence without replacing filed accounts", async () => {
+    const instrument = getDb().select().from(instruments).get()!;
+    const years = ["2023-12-31", "2024-12-31", "2025-12-31"];
+    for (const periodEnd of years) {
+      const filing = draftPeriod(periodEnd, {
+        source: "company report", availableAt: periodEnd,
+        lineItems: { ...emptyLineItems(), revenue: 500, ocf: 20, capex: 10 },
+      });
+      getDb().insert(financialPeriods).values({
+        ...filing, instrumentId: instrument.id, retrievedAt: periodEnd, lineItemsJson: JSON.stringify(filing.lineItems),
+      }).run();
+    }
+    const provider = countingProvider({ "*": years.map(periodEnd => draftPeriod(periodEnd, {
+      availableAt: periodEnd === "2025-12-31" ? "2026-03-01" : periodEnd,
+      lineItems: { ...emptyLineItems(), revenue: 900, ocf: 100, capex: 20, cashDividendsPaid: 40 },
+    })) });
+    const report = await importYahooFundamentals(provider);
+    expect(report).toMatchObject({ filled: 3, inserted: 0 });
+    expect((await importYahooFundamentals(provider)).filled).toBe(0);
+    const rows = getDb().select().from(financialPeriods).all();
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.source).toBe("company report");
+      expect(JSON.parse(row.lineItemsJson!)).toMatchObject({
+        revenue: 500, ocf: 20, capex: 10,
+        yahooDividendCashFlow: { ocf: 100, capex: 20, cashDividendsPaid: 40 },
+      });
+    }
+    expect(loadSteadyDividends("2026-02-01").total).toBe(0);
+    expect(loadSteadyDividends("2026-08-01").entries[0]).toMatchObject({
+      ticker: "MAYBANK", years: [2025, 2024, 2023].map(fiscalYear => ({ fiscalYear, coverage: 2 })),
+    });
   });
 
   it("does not call Yahoo when fundamentals are fresh and complete", async () => {
