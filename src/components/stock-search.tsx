@@ -47,6 +47,7 @@ export function StockSearch() {
   return <Autocomplete.Root
     items={result?.items ?? []}
     filter={null}
+    openOnInputClick
     autoHighlight="always"
     value={input}
     onValueChange={(value, { reason }) => {
