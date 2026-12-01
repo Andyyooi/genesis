@@ -1,6 +1,7 @@
 import { fairRangeSortValue, type ListFairRange } from "@/lib/fair-range-summary";
 
 export const STRONG_RESEARCH_SCORE = 60;
+const SAVED_PRICE_RELATIVE_TOLERANCE = 2 ** -23;
 
 export type MarketFilters = {
   budget?: number;
@@ -36,6 +37,10 @@ function finite(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+function meetsMinimum(value: number | null, minimum: number) {
+  return value !== null && value >= minimum * (1 - SAVED_PRICE_RELATIVE_TOLERANCE);
+}
+
 export function marketLotCost(value: unknown): number | null {
   const price = finite(value);
   return price !== null && price > 0 ? finite(Math.round(price * 10_000) / 100) : null;
@@ -58,9 +63,9 @@ export function filterMarketRows<T extends Record<string, unknown>>(rows: T[], q
     return (!q || [row.ticker, row.name, row.sector].some((value) => String(value ?? "").toLowerCase().includes(q))) &&
       (eligibility === "eligible" ? row.eligible === true : eligibility === "excluded" ? row.eligible !== true : true) &&
       (budget === undefined || (lot !== null && lot <= budget)) &&
-      (size === undefined || (cap !== null && Math.round(cap / 10_000_000) / 100 >= size)) &&
+      (size === undefined || meetsMinimum(cap, size * 1_000_000_000)) &&
       (!type || marketCompanyType(row) === type) &&
-      (minYield === undefined || (dividendYield !== null && Math.round(dividendYield * 10_000) / 100 >= minYield)) &&
+      (minYield === undefined || meetsMinimum(dividendYield, minYield / 100)) &&
       (!options.belowFairRange || (row.eligible === true && row.insufficient !== true &&
         typeof row.researchScore === "number" && Number.isFinite(row.researchScore) && row.researchScore >= STRONG_RESEARCH_SCORE &&
         range?.available === true && range.position === "below"));

@@ -47,6 +47,13 @@ describe("Market Scan filters and sorts", () => {
     expect(filterMarketRows(rows)).toEqual(rows);
   });
 
+  it("honors thresholds with more decimal places than the displayed values", () => {
+    const above = { ticker: "ABOVE", marketCap: 2.0045e9, dividendYield: 0.040045 };
+    const belowSize = { ...above, ticker: "BELOW_SIZE", marketCap: 2.0035e9 };
+    const belowYield = { ...above, ticker: "BELOW_YIELD", dividendYield: 0.040035 };
+    expect(filterMarketRows([belowSize, belowYield, above], "", "", { size: 2.004, yield: 4.004 })).toEqual([above]);
+  });
+
   it("sorts research and yield highest first, with ticker ties and missing values last", () => {
     const rows = [missing, reit, bank, stock];
     expect(filterMarketRows(rows, "", "", { sort: "research" })).toEqual([stock, bank, reit, missing]);
