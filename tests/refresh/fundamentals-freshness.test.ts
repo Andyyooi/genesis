@@ -236,6 +236,26 @@ describe("importYahooFundamentals freshness gate", () => {
     });
   });
 
+  it("uses a published Yahoo dividend cut before the undated filing's reporting lag ends", async () => {
+    for (const fiscalYear of [2022, 2023, 2024]) {
+      seedYahooAnnual("MAYBANK", {
+        periodEnd: `${fiscalYear}-12-31`, retrievedAt: "2026-01-01",
+        lineItems: { ocf: 100, capex: 20, cashDividendsPaid: 40 },
+      });
+    }
+    const instrument = getDb().select().from(instruments).get()!;
+    const filing = draftPeriod("2025-12-31", { source: "company report" });
+    getDb().insert(financialPeriods).values({
+      ...filing, instrumentId: instrument.id, retrievedAt: "2026-01-01", lineItemsJson: JSON.stringify(filing.lineItems),
+    }).run();
+    await importYahooFundamentals(countingProvider({ "*": [draftPeriod("2025-12-31", {
+      availableAt: "2026-02-01",
+      lineItems: { ...emptyLineItems(), ocf: 100, capex: 20, cashDividendsPaid: 0 },
+    })] }));
+    expect(loadSteadyDividends("2026-01-31").total).toBe(1);
+    expect(loadSteadyDividends("2026-02-01").total).toBe(0);
+  });
+
   it("does not call Yahoo when fundamentals are fresh and complete", async () => {
     seedYahooAnnual("MAYBANK", {
       periodEnd: "2024-12-31",
