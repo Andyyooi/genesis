@@ -270,8 +270,19 @@ export class YahooFundamentalProvider implements FundamentalProvider {
 
   async annualPeriods(yahooTicker: string): Promise<FundamentalPeriodDraft[]> {
     const fromSeries = await this.timeseriesAnnuals(yahooTicker);
-    if (fromSeries.length) return fromSeries;
-    return this.quoteSummaryAnnuals(yahooTicker);
+    if (fromSeries.some(({ lineItems }) =>
+      Object.entries(lineItems).some(([key, value]) => key !== "cashDividendsPaid" && value != null),
+    )) return fromSeries;
+    if (!fromSeries.length) return this.quoteSummaryAnnuals(yahooTicker);
+
+    const fallback = await this.quoteSummaryAnnuals(yahooTicker).catch(() => []);
+    const byEnd = new Map(fromSeries.map(period => [period.periodEnd, period]));
+    for (const period of fallback) {
+      const cashDividendsPaid = byEnd.get(period.periodEnd)?.lineItems.cashDividendsPaid;
+      if (cashDividendsPaid != null) period.lineItems.cashDividendsPaid = cashDividendsPaid;
+      byEnd.set(period.periodEnd, period);
+    }
+    return [...byEnd.values()].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd));
   }
 
   async quarterlyPeriods(yahooTicker: string): Promise<FundamentalPeriodDraft[]> {
