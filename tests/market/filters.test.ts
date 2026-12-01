@@ -15,7 +15,7 @@ describe("Market Scan filters and sorts", () => {
   });
 
   it("combines inclusive lot cost, size and yield with search, eligibility and the fair range preset", () => {
-    const rows = [bank, { ...bank, ticker: "TOO_EXPENSIVE", price: 4.01 }, { ...bank, ticker: "TOO_SMALL", marketCap: 2e9 - 1 },
+    const rows = [bank, { ...bank, ticker: "TOO_EXPENSIVE", price: 4.01 }, { ...bank, ticker: "TOO_SMALL", marketCap: 1.99e9 },
       { ...bank, ticker: "LOW_YIELD", dividendYield: 0.0399 }, { ...bank, ticker: "NO_CLOSE", price: null },
       { ...bank, ticker: "NO_CAP", marketCap: null }, { ...bank, ticker: "NO_YIELD", dividendYield: null },
       { ...bank, ticker: "NO_MATCH", sector: "Other" }, { ...bank, ticker: "EXCLUDED", eligible: false },
@@ -25,6 +25,18 @@ describe("Market Scan filters and sorts", () => {
     expect(marketLotCost(bank.price)).toBe(400.5);
     expect(filterMarketRows(rows, "finance", "eligible", { budget: 400.5, size: 2, yield: 4, belowFairRange: true, fairRanges }))
       .toEqual([bank]);
+  });
+
+  it("includes thresholds that match displayed values despite saved-price rounding", () => {
+    const feytech = { ticker: "FEYTECH", price: 0.15000000596046448, dividendYield: 0.03999999841054287 };
+    const unique = { ticker: "UNIQUE", price: 0.4000000059604645, dividendYield: 0.03999999940395356 };
+    const kopi = { ticker: "KOPI", marketCap: 2_019_999_980.9265137 };
+    const rows = [feytech, unique, kopi, missing];
+    expect(filterMarketRows(rows, "", "", { budget: 40, yield: 4 })).toEqual([feytech, unique]);
+    expect(filterMarketRows(rows, "", "", { budget: 39.99, yield: 4 })).toEqual([feytech]);
+    expect(filterMarketRows(rows, "", "", { size: 2.02 })).toEqual([kopi]);
+    expect(filterMarketRows(rows, "", "", { size: 2.03 })).toEqual([]);
+    expect(filterMarketRows(rows, "", "", parseMarketFilters({ budget: "0", size: "0", yield: "0" }))).toEqual(rows);
   });
 
   it("uses instrument type for REITs and research profile for banks, with other common stocks separate", () => {

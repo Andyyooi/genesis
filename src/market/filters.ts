@@ -58,9 +58,9 @@ export function filterMarketRows<T extends Record<string, unknown>>(rows: T[], q
     return (!q || [row.ticker, row.name, row.sector].some((value) => String(value ?? "").toLowerCase().includes(q))) &&
       (eligibility === "eligible" ? row.eligible === true : eligibility === "excluded" ? row.eligible !== true : true) &&
       (budget === undefined || (lot !== null && lot <= budget)) &&
-      (size === undefined || (cap !== null && cap >= size * 1_000_000_000)) &&
+      (size === undefined || (cap !== null && Math.round(cap / 10_000_000) / 100 >= size)) &&
       (!type || marketCompanyType(row) === type) &&
-      (minYield === undefined || (dividendYield !== null && dividendYield >= minYield / 100)) &&
+      (minYield === undefined || (dividendYield !== null && Math.round(dividendYield * 10_000) / 100 >= minYield)) &&
       (!options.belowFairRange || (row.eligible === true && row.insufficient !== true &&
         typeof row.researchScore === "number" && Number.isFinite(row.researchScore) && row.researchScore >= STRONG_RESEARCH_SCORE &&
         range?.available === true && range.position === "below"));
