@@ -346,10 +346,19 @@ export default async function ResearchPage({
         </section>
       </div>
 
-      <PriceChart ticker={instrument.ticker} points={prices} />
-
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading price watch…</p>}>
-        <StockPriceWatch ticker={instrument.ticker} fairRange={fairRange} />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading price history and watch…</p>}>
+        <StockPriceWatch
+          ticker={instrument.ticker}
+          fairRange={fairRange}
+          renderChart={(watch) => (
+            <PriceChart
+              ticker={instrument.ticker}
+              points={prices}
+              fairRange={fairRange.available ? { low: fairRange.low, high: fairRange.high } : undefined}
+              watchTarget={watch?.kind !== "fair-range" ? watch?.target : undefined}
+            />
+          )}
+        />
       </Suspense>
 
       <div className="stock-details-grid grid items-start gap-3 md:grid-cols-2">

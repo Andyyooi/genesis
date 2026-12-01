@@ -65,7 +65,9 @@ export async function GET(request: Request) {
             kind: "watch-triggered", title: "Price watch triggered", date: latest.date,
             why: watch.kind === "target"
               ? `The saved close of ${formatSharePrice(latest.close)} reached your target of ${formatSharePrice(watch.target)} or less.`
-              : `The saved close of ${formatSharePrice(latest.close)} entered the Genesis fair range.`,
+              : watch.kind === "above-target"
+                ? `The saved close of ${formatSharePrice(latest.close)} was above your target of ${formatSharePrice(watch.target)}.`
+                : `The saved close of ${formatSharePrice(latest.close)} entered the Genesis fair range.`,
           });
         }
       }

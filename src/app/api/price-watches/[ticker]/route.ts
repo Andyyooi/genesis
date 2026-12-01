@@ -19,8 +19,9 @@ export async function PUT(request: NextRequest, { params }: RouteContext<"/api/p
   try {
     const instrument = loadWatchInstrument(ticker);
     if (!instrument) return reply({ error: "Unknown stock." }, 404);
-    const watch: PriceWatch = rule.data.kind === "target" ? { ...rule.data, ticker }
-      : { ...rule.data, ticker, startCloseDate: loadWatchCloses(instrument.id)[0]?.date ?? null };
+    const watch: PriceWatch = rule.data.kind === "fair-range"
+      ? { ...rule.data, ticker, startCloseDate: loadWatchCloses(instrument.id)[0]?.date ?? null }
+      : { ...rule.data, ticker };
     await store.save(watch);
     return reply({ watch });
   } catch {
