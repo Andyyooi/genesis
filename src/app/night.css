@@ -103,7 +103,7 @@ main > header h1, main > section > h2, main > section > div > h2, .company-symbo
 .scan-count, .scan-table th { background: #1c1f2b; color: #b2b3c1; }
 .scan-search, .scan-filter select { background: #0e1018; }
 .scan-search, .scan-filter, .scan-pagination nav > a, .scan-pagination nav > span:not(.scan-page-number) { border-color: var(--input); }
-.scan-search input, .scan-filter select { color: var(--foreground); }
+.scan-search input, .scan-filter select, .scan-filter input { color: var(--foreground); }
 .scan-table tbody tr:hover, .scan-pagination nav > a:hover, .scan-review-content { background: #1c1f2b; }
 .scan-score { color: var(--foreground); }
 .scan-empty h3, .scan-review-content strong { color: var(--foreground); }

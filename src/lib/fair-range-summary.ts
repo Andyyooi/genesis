@@ -18,6 +18,14 @@ export function fairRangeGap(range: ListFairRange | undefined): { position: Fair
   return { position: "inside", percent: high > low ? Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100)) : 50 };
 }
 
+export function fairRangeSortValue(range: ListFairRange | undefined): number | null {
+  const gap = fairRangeGap(range);
+  if (!gap) return null;
+  if (gap.position === "below") return 1000 + gap.percent;
+  if (gap.position === "inside") return 500 - gap.percent;
+  return -gap.percent;
+}
+
 function gapLabel(gap: NonNullable<ReturnType<typeof fairRangeGap>>): { label: string; detail: string | null } {
   if (gap.position === "inside") {
     const where = gap.percent < 100 / 3 ? "near the low end" : gap.percent > 200 / 3 ? "near the high end" : "around the middle";
