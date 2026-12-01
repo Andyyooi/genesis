@@ -8,10 +8,7 @@ import type { MetricValue } from "@/metrics/types";
 export type PickCandidate = { ticker: string; name: string; lastTrade: string | null; marketCap: number | null; lastClose: number | null; result: ScoreResult };
 export type TopPicksOptions = { qualityTilt?: boolean; lotBudget?: number };
 
-export function parseTopPicksOptions(params: Record<string, string | string[] | undefined>): TopPicksOptions {
-  const budget = typeof params.lotBudget === "string" && params.lotBudget.trim() ? Number(params.lotBudget) : NaN;
-  return { qualityTilt: params.qualityTilt === "on", lotBudget: Number.isFinite(budget) && budget > 0 ? budget : undefined };
-}
+export { parseTopPicksOptions } from "@/lib/top-picks-settings";
 
 export function topPickScore(row: PickCandidate, options: TopPicksOptions, settings: ScoringConfig["top_picks"]): number | null {
   if (!options.qualityTilt || row.result.researchProfile !== "GENERAL") return row.result.researchScore;
