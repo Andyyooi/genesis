@@ -114,12 +114,12 @@ export function searchStocks(input: string): StockSearchResult[] {
   return getSqlite().prepare(`
     SELECT ticker, name, bursa_code AS bursaCode
     FROM instruments
-    WHERE instr(lower(ticker), @query) > 0 OR instr(lower(name), @query) > 0 OR instr(bursa_code, @query) > 0
+    WHERE instr(lower(ticker), @query) > 0 OR instr(lower(name), @query) > 0 OR instr(lower(bursa_code), @query) > 0
     ORDER BY CASE
       WHEN lower(ticker) = @query THEN 0
-      WHEN bursa_code = @query THEN 1
+      WHEN lower(bursa_code) = @query THEN 1
       WHEN instr(lower(ticker), @query) = 1 THEN 2
-      WHEN instr(bursa_code, @query) = 1 THEN 3
+      WHEN instr(lower(bursa_code), @query) = 1 THEN 3
       WHEN instr(lower(name), @query) = 1 THEN 4
       ELSE 5
     END, ticker

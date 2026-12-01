@@ -45,4 +45,10 @@ describe("stock search", () => {
     expect(searchStocks("many").map(({ ticker }) => ticker)).toEqual(Array.from({ length: 8 }, (_, i) => `MANY${i}`));
     for (const input of [" ", "%", "_", "unknown", "m".repeat(101)]) expect(searchStocks(input)).toEqual([]);
   });
+
+  it("matches and ranks lettered Bursa codes regardless of case", () => {
+    seed("ZSTAPLED", "Stapled Example", "5235SS");
+    seed("APREFIX", "Example", "5235SS1");
+    expect(searchStocks("5235Ss").map(({ ticker }) => ticker)).toEqual(["ZSTAPLED", "APREFIX"]);
+  });
 });
