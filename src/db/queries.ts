@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, inArray, max, ne } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { getDb, getSqlite } from "@/db/client";
 import { events, financialPeriods, ingestReports, instruments, marketScanRuns, priceBars, scoreRuns } from "@/db/schema";
 import { seedUniverseFromYaml } from "@/db/seed";
 import type { EventSnapshot } from "@/metrics/types";
@@ -103,6 +103,28 @@ export function loadWatchlist(): WatchlistRow[] {
       periodCount: periodsById.get(row.id) ?? 0,
     };
   });
+}
+
+export type StockSearchResult = { ticker: string; name: string; bursaCode: string | null };
+
+export function searchStocks(input: string): StockSearchResult[] {
+  const query = input.trim().toLowerCase();
+  if (!query || query.length > 100) return [];
+
+  return getSqlite().prepare(`
+    SELECT ticker, name, bursa_code AS bursaCode
+    FROM instruments
+    WHERE instr(lower(ticker), @query) > 0 OR instr(lower(name), @query) > 0 OR instr(lower(bursa_code), @query) > 0
+    ORDER BY CASE
+      WHEN lower(ticker) = @query THEN 0
+      WHEN lower(bursa_code) = @query THEN 1
+      WHEN instr(lower(ticker), @query) = 1 THEN 2
+      WHEN instr(lower(bursa_code), @query) = 1 THEN 3
+      WHEN instr(lower(name), @query) = 1 THEN 4
+      ELSE 5
+    END, ticker
+    LIMIT 8
+  `).all({ query }) as StockSearchResult[];
 }
 
 export function loadInstrumentSnapshots(ticker: string, skipSeed = false) {

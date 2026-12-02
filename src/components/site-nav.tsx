@@ -25,8 +25,8 @@ function PendingTab() {
 export function SiteNav() {
   const pathname = usePathname();
   if (pathname === "/login") return null;
-  return <nav aria-label="Main navigation" className="site-nav">
-    {links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className="relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium">
+  return <nav aria-label="Main navigation" className="site-nav w-full flex-wrap xl:w-auto">
+    {links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} aria-current={pathname === href ? "page" : href !== "/" && pathname.startsWith(`${href}/`) ? "location" : undefined} className="relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium">
       <Icon className="size-4" aria-hidden="true" />{label}
       <PendingTab />
     </Link>)}
