@@ -8,15 +8,16 @@ function WatchCards({ rows }: { rows: ReturnType<typeof evaluateSavedWatch>[] })
   return (
     <ul className="grid gap-2">
       {rows.map(({ watch, latest, range, result }) => {
-        const target = watch.kind === "target";
-        const goal = target ? `Target: ${formatSharePrice(watch.target)} or less`
-          : range ? `Genesis fair range: ${formatFairRangeBounds(range)}`
-            : "Genesis fair range";
-        const difference = result.status === "triggered" ? (target ? "Target reached" : "Entered the fair range")
+        const target = watch.kind !== "fair-range";
+        const goal = watch.kind === "above-target" ? `Target: above ${formatSharePrice(watch.target)}`
+          : watch.kind === "target" ? `Target: ${formatSharePrice(watch.target)} or less`
+            : range ? `Genesis fair range: ${formatFairRangeBounds(range)}` : "Genesis fair range";
+        const difference = result.status === "triggered" ? (watch.kind === "above-target" ? "Above target" : target ? "Target reached" : "Entered the fair range")
           : result.status === "no-close" ? "No saved closing price"
             : result.status === "no-range" ? "Fair range not available"
               : result.status === "inside" ? "Inside the range (0% away); no new entry"
-                : `${result.percent < 0.1 ? "Less than 0.1" : result.percent.toFixed(1)}% ${result.direction} the ${target ? "target" : "range"}`;
+                : result.direction === "at" ? "At the target; waiting for a higher close"
+                  : `${result.percent < 0.1 ? "Less than 0.1" : result.percent.toFixed(1)}% ${result.direction} the ${target ? "target" : "range"}`;
         return (
           <li key={watch.ticker} className="market-card min-w-0 space-y-1 break-words p-3 text-sm">
             <Link className="font-semibold underline underline-offset-4" href={`/stock/${encodeURIComponent(watch.ticker)}`}>{watch.ticker}</Link>

@@ -47,6 +47,16 @@ describe("price watch writes", () => {
     expect(mocks.remove).toHaveBeenCalledWith("TEST");
   });
 
+  it("saves an above-target watch with a valid target and rejects excess precision", async () => {
+    expect((await PUT(request("PUT", { kind: "above-target", target: 2.0001 }), params)).status).toBe(400);
+    const watch = { ticker: "TEST", kind: "above-target", target: 2.505 };
+    const reply = await PUT(request("PUT", { kind: watch.kind, target: watch.target }), params);
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toEqual({ watch });
+    expect(mocks.save).toHaveBeenCalledExactlyOnceWith(watch);
+    expect(mocks.closes).not.toHaveBeenCalled();
+  });
+
   it("returns unavailable instead of claiming a save when Redis is not configured", async () => {
     mocks.store.mockReturnValue(null);
     const reply = await PUT(request("PUT", { kind: "target", target: 2.5 }), params);

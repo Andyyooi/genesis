@@ -21,6 +21,14 @@ describe("price watch rules", () => {
     expect(evaluatePriceWatch(watch, latest(10.140999794006348)).status).toBe("waiting");
   });
 
+  it("triggers an above-target watch only when the quoted close is strictly higher", () => {
+    const watch: PriceWatch = { ticker, kind: "above-target", target: 2 };
+    expect(evaluatePriceWatch(watch, latest(2.5), previous(2.3))).toEqual({ status: "triggered" });
+    expect(evaluatePriceWatch(watch, latest(2.00000004))).toEqual({ status: "waiting", direction: "at", percent: 0 });
+    expect(evaluatePriceWatch(watch, latest(1.5))).toEqual({ status: "waiting", direction: "below", percent: 25 });
+    expect(evaluatePriceWatch(watch, latest(null))).toEqual({ status: "no-close" });
+  });
+
   it("detects new entry from either side, including either endpoint", () => {
     expect(evaluatePriceWatch(fair, latest(4), previous(6), range)).toEqual({ status: "triggered" });
     expect(evaluatePriceWatch(fair, latest(2), previous(1), range)).toEqual({ status: "triggered" });
