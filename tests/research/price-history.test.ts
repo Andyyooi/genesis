@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PriceChart } from "@/components/research/price-chart";
+import * as holdingsStore from "@/components/holdings-store";
 import { formatMyr, formatSharePrice } from "@/lib/format-myr";
 import {
   calendarDateTicks,
@@ -199,5 +200,41 @@ describe("price chart geometry", () => {
     expect(maSection).not.toContain('aria-pressed="false"');
     expect(html).toContain('stroke="#29b6e3"');
     expect(html).toContain('stroke="#fbac51"');
+  });
+
+  it("shows a fair-range band and this stock's saved levels by default", () => {
+    const portfolio = vi.spyOn(holdingsStore, "usePortfolio").mockReturnValue({
+      mode: "browser", busy: false,
+      portfolio: { revision: 1, starred: [], holdings: [
+        { ticker: "OTHER", shares: 100, averagePrice: 20 },
+        { ticker: "TEST", shares: 100, averagePrice: 1.5 },
+      ] },
+    });
+    try {
+      const points = [point("2026-11-23", 2), point("2026-11-24", 2.5)];
+      const html = renderToStaticMarkup(createElement(PriceChart, {
+        points, ticker: "TEST", fairRange: { low: 2.998, high: 3.503 }, watchTarget: 4,
+      }));
+      expect(html).toMatch(/aria-pressed="true"[^>]*>.*Genesis fair range: RM.?3.00 to RM.?3.505/);
+      expect(html).toContain(`Your average buy price: ${formatSharePrice(1.5)}`);
+      expect(html).toContain(`Your watch target: ${formatSharePrice(4)}`);
+      expect(html).toMatch(/<rect[^>]*><title>Genesis fair range<\/title><\/rect>/);
+      expect(html).toMatch(/<line[^>]*><title>Your average buy price<\/title><\/line>/);
+      expect(html).toMatch(/<line[^>]*><title>Your watch target<\/title><\/line>/);
+      const plain = renderToStaticMarkup(createElement(PriceChart, { points, ticker: "UNHELD" }));
+      expect(plain).not.toContain('aria-label="Research and personal price levels"');
+    } finally {
+      portfolio.mockRestore();
+    }
+  });
+
+  it("scales the price axis to include reference levels outside the closing prices", () => {
+    const plot = pricePlot([point("2026-11-23", 2), point("2026-11-24", 2.5)], 730, 210, 12, {
+      levels: [1.5, 4, Infinity],
+    });
+    expect(plot?.min).toBeLessThan(1.5);
+    expect(plot?.max).toBeGreaterThan(4);
+    expect(plot?.y(4)).toBeGreaterThanOrEqual(12);
+    expect(plot?.y(1.5)).toBeLessThanOrEqual(198);
   });
 });

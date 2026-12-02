@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, getSqlite } from "@/db/client";
 import { instruments, priceBars, scoreRuns, trackRecordEntries } from "@/db/schema";
-import { loadTrackRecord } from "@/track-record/load";
+import { loadTrackRecord, loadTrackRecordDate } from "@/track-record/load";
 import { recordTrackRecord } from "@/track-record/record";
 
 const mocks = vi.hoisted(() => ({ scan: vi.fn(), picks: vi.fn() }));
@@ -45,7 +45,7 @@ describe("track record recording", () => {
     mocks.picks.mockReturnValue({ picks: [{ ticker: "T1", selectionScore: 90 }] });
     recordTrackRecord();
     expect(getDb().select().from(trackRecordEntries).all()).toHaveLength(31);
-    expect(loadTrackRecord().latestPicks.map((row) => row.ticker)).toEqual(["T1"]);
+    expect(loadTrackRecordDate(date)?.picksEntries.map((row) => row.ticker)).toEqual(["T1"]);
   });
   it("does nothing without a published scan or in read-only mode", () => {
     mocks.scan.mockReturnValue({ summary: null, rows: [] });
@@ -75,9 +75,10 @@ describe("track record returns", () => {
     getSqlite().prepare("UPDATE price_bars SET adj_close = 50 WHERE instrument_id = ? AND bar_date = ?").run(id, date);
     getDb().insert(priceBars).values({ instrumentId: id, barDate: "2026-11-23", close: 55, adjClose: 55, source: "yahoo", retrievedAt: asOf }).run();
     const result = loadTrackRecord();
-    expect(result.latestPicks[0].entryClose).toBe(100);
-    expect(result.latestPicks[0].latestClose).toBe(55);
-    expect(result.latestPicks[0].priceReturn).toBeCloseTo(0.1);
+    const pick = loadTrackRecordDate(date)?.picksEntries[0];
+    expect(pick?.entryClose).toBe(100);
+    expect(pick?.latestClose).toBe(55);
+    expect(pick?.priceReturn).toBeCloseTo(0.1);
     expect(result.dates[0].basket.priceReturn).toBeCloseTo(0.1);
     expect(result.dates[0].difference).toBeCloseTo(0);
   });
@@ -86,7 +87,7 @@ describe("track record returns", () => {
     recordTrackRecord();
     getSqlite().prepare("UPDATE price_bars SET adj_close = ? WHERE instrument_id = ?").run(entryAdjusted, id);
     getDb().insert(priceBars).values({ instrumentId: id, barDate: "2026-11-23", close: 55, adjClose: latestAdjusted, source: "yahoo", retrievedAt: asOf }).run();
-    expect(loadTrackRecord().latestPicks[0].priceReturn).toBeCloseTo(-0.45);
+    expect(loadTrackRecordDate(date)?.picksEntries[0].priceReturn).toBeCloseTo(-0.45);
   });
   it("has an empty summary without saved entries", () => {
     expect(loadTrackRecord().summary).toEqual({ count: 0, pickReturn: null, basketReturn: null, beatCount: 0, comparableCount: 0, excluded: 0 });
@@ -111,5 +112,29 @@ describe("track record returns", () => {
     expect(result.summary.basketReturn).toBeCloseTo(-0.05);
     expect(result.summary.beatCount).toBe(1);
     expect(result.summary.excluded).toBe(1);
+  });
+
+  it("shows only the chosen date's stocks, keeps saved rank, and includes missing returns", () => {
+    const firstDate = "2026-11-19";
+    seed("PICK", 1, 12);
+    seed("BASKET", 2, 8);
+    getDb().insert(trackRecordEntries).values([
+      { pickDate: date, basket: "top-picks", ticker: "PICK", rank: 1, entryClose: 12, recordedAt: asOf },
+      { pickDate: firstDate, basket: "top-picks", ticker: "PICK", rank: 2, entryClose: 10, recordedAt: asOf },
+      { pickDate: firstDate, basket: "top-picks", ticker: "MISSING", rank: 1, entryClose: 20, recordedAt: asOf },
+      { pickDate: firstDate, basket: "big-companies", ticker: "BASKET", rank: 1, entryClose: 10, recordedAt: asOf },
+    ]).run();
+    const overview = loadTrackRecord();
+    const drilldown = loadTrackRecordDate(firstDate);
+    expect(overview.dates.map(({ pickDate }) => pickDate)).toEqual([date, firstDate]);
+    expect(drilldown?.picks).toEqual(overview.dates[1].picks);
+    expect(drilldown?.basket).toEqual(overview.dates[1].basket);
+    expect(drilldown?.picks.excluded).toBe(1);
+    expect(drilldown?.picksEntries).toMatchObject([
+      { ticker: "MISSING", rank: 1, priceReturn: null, latestClose: null },
+      { ticker: "PICK", rank: 2, entryClose: 10, latestClose: 12, latestDate: date },
+    ]);
+    expect(drilldown?.basketEntries.map(({ ticker }) => ticker)).toEqual(["BASKET"]);
+    expect(loadTrackRecordDate("2026-11-18")).toBeNull();
   });
 });

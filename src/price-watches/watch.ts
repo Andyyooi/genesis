@@ -4,7 +4,7 @@ import { validClose, type PricePoint } from "@/lib/price-history";
 
 export const watchTicker = z.string().regex(/^[A-Z0-9._-]{1,32}$/);
 const pricePrecision = (value: number) => Number(value.toFixed(3));
-const targetRule = z.object({ kind: z.literal("target"), target: z.number().positive().refine((value) => pricePrecision(value) === value) });
+const targetRule = z.object({ kind: z.enum(["target", "above-target"]), target: z.number().positive().refine((value) => pricePrecision(value) === value) });
 const fairRangeRule = z.object({ kind: z.literal("fair-range") });
 export const watchRule = z.discriminatedUnion("kind", [targetRule, fairRangeRule]);
 
@@ -20,9 +20,11 @@ export function evaluatePriceWatch(watch: PriceWatch, latest?: PricePoint, previ
   const close = latest?.close;
   if (!latest || !validClose(close)) return { status: "no-close" } as const;
   const quotedClose = pricePrecision(close);
-  if (watch.kind === "target") {
-    if (quotedClose <= watch.target) return { status: "triggered" } as const;
-    return { status: "waiting", direction: "above", percent: (quotedClose - watch.target) / watch.target * 100 } as const;
+  if (watch.kind !== "fair-range") {
+    const difference = quotedClose - watch.target;
+    if (watch.kind === "target" ? difference <= 0 : difference > 0) return { status: "triggered" } as const;
+    const direction = difference > 0 ? "above" : difference < 0 ? "below" : "at";
+    return { status: "waiting", direction, percent: Math.abs(difference) / watch.target * 100 } as const;
   }
 
   if (!range) return { status: "no-range" } as const;

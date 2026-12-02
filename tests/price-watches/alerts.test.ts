@@ -43,6 +43,19 @@ describe("price watches on Alerts", () => {
     expect(html).not.toContain("No price watches triggered");
   });
 
+  it("shows an above-target watch in the editor and labels it in Alerts", async () => {
+    const watch = { ticker: "TEST", kind: "above-target", target: 2.5 };
+    mocks.store.mockReturnValue({ list: async () => [watch], get: async () => watch });
+    mocks.instrument.mockReturnValue({ id: 1 });
+    mocks.closes.mockReturnValue([{ date: "2026-11-24", close: 2.5 }]);
+    const editor = renderToStaticMarkup(await StockPriceWatch({ ticker: "TEST", fairRange: { available: false, reason: "" } }));
+    expect(editor).toContain('value="above-target" selected="">Close is above my target');
+    expect(editor).toContain(`Watching for a close above ${formatSharePrice(2.5)}.`);
+    expect(renderToStaticMarkup(await PriceWatchAlerts())).toContain("At the target; waiting for a higher close");
+    mocks.closes.mockReturnValue([{ date: "2026-11-24", close: 2.505 }]);
+    expect(renderToStaticMarkup(await PriceWatchAlerts())).toMatch(/Triggered watches.*\/stock\/TEST.*Above target.*Active watches/);
+  });
+
   it("shows the same half-sen bounds on the stock page, watch editor and Alerts", async () => {
     const fairRange = {
       available: true, low: 0.988, high: 1.503, middle: 1.2, price: null, position: null, positionText: null,

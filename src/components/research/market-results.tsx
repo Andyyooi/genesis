@@ -7,11 +7,20 @@ import { StatusLabel } from "./status-label";
 import { dataConfidenceLabel, formatScore100 } from "@/lib/research-copy";
 import { FairRangePill } from "./fair-range-pill";
 import { formatBuyRank } from "@/lib/buy-score";
+import { formatMyr } from "@/lib/format-myr";
 import type { ListFairRange } from "@/lib/fair-range-summary";
-import { STRONG_RESEARCH_SCORE } from "@/market/filters";
+import { STRONG_RESEARCH_SCORE, type MarketFilters } from "@/market/filters";
 import type { MarketResultRow } from "@/market/result-props";
 
 const PAGE_SIZE = 25;
+const companyTypes = { stock: "Stock", reit: "REIT", bank: "Bank" };
+const sizeFormat = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 2 });
+const yieldFormat = new Intl.NumberFormat("en-MY", { style: "percent", maximumFractionDigits: 2 });
+const thresholdFields = [
+  { name: "budget", label: "Max budget (RM / 100 shares)", placeholder: "Any budget" },
+  { name: "size", label: "Min company size (RM bn)", placeholder: "Any size" },
+  { name: "yield", label: "Min dividend yield (%)", placeholder: "Any yield" },
+] as const;
 
 export function MarketResults({
   rows,
@@ -21,6 +30,7 @@ export function MarketResults({
   requestedPage,
   fairRanges,
   belowFairRange,
+  filters = {},
 }: {
   rows: MarketResultRow[];
   total: number;
@@ -29,9 +39,10 @@ export function MarketResults({
   requestedPage: string;
   fairRanges: Record<string, ListFairRange>;
   belowFairRange: boolean;
+  filters?: MarketFilters;
 }) {
   const held = useHeldTickers();
-  rows = [...rows].sort((a, b) => Number(held.has(b.ticker)) - Number(held.has(a.ticker)));
+  if (!filters.sort) rows = [...rows].sort((a, b) => Number(held.has(b.ticker)) - Number(held.has(a.ticker)));
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const parsed = /^\d+$/.test(requestedPage) ? Number(requestedPage) : 1;
   const page = Math.min(
@@ -40,20 +51,24 @@ export function MarketResults({
   );
   const start = (page - 1) * PAGE_SIZE;
   const visible = rows.slice(start, start + PAGE_SIZE);
+  const activeParams = new URLSearchParams();
+  if (query) activeParams.set("q", query);
+  if (eligibility) activeParams.set("eligibility", eligibility);
+  if (belowFairRange) activeParams.set("fair", "below");
+  for (const [name, value] of Object.entries(filters)) {
+    if (value !== undefined) activeParams.set(name, String(value));
+  }
   function pageHref(next: number) {
-    const params = new URLSearchParams();
-    if (query) params.set("q", query);
-    if (eligibility) params.set("eligibility", eligibility);
-    if (belowFairRange) params.set("fair", "below");
+    const params = new URLSearchParams(activeParams);
     params.set("page", String(next));
     return `/market?${params}#companies`;
   }
-  const toggleParams = new URLSearchParams();
-  if (query) toggleParams.set("q", query);
+  const toggleParams = new URLSearchParams(activeParams);
   if (belowFairRange) {
-    if (eligibility) toggleParams.set("eligibility", eligibility);
+    toggleParams.delete("fair");
   } else {
     // The preset is eligible-only, so discard a previous "excluded" filter.
+    if (eligibility === "excluded") toggleParams.delete("eligibility");
     toggleParams.set("fair", "below");
   }
   const toggleHref = `/market${toggleParams.size ? `?${toggleParams}` : ""}#companies`;
@@ -89,9 +104,9 @@ export function MarketResults({
       </div>
       {/* Remount uncontrolled fields when submitted filters change via a Link. */}
       <form
-        key={JSON.stringify([query, eligibility, belowFairRange])}
+        key={activeParams.toString()}
         className="scan-filters"
-        action="/market"
+        action="/market#companies"
       >
         {belowFairRange && <input type="hidden" name="fair" value="below" />}
         <label className="scan-search">
@@ -115,19 +130,43 @@ export function MarketResults({
             <option value="excluded">Excluded only</option>
           </select>
         </label>
-        <button type="submit" className="scan-apply">
-          Apply filters
-        </button>
-        {query || eligibility || belowFairRange ? (
-          <Link className="scan-reset" href="/market#companies">
-            Clear filters
-          </Link>
-        ) : null}
+        <label className="scan-filter">
+          <span>Company type</span>
+          <select name="type" defaultValue={filters.type ?? ""}>
+            <option value="">All types</option>
+            <option value="stock">Stocks (not banks)</option>
+            <option value="reit">REITs</option>
+            <option value="bank">Banks</option>
+          </select>
+        </label>
+        {thresholdFields.map(({ name, label, placeholder }) => (
+          <label className="scan-filter" key={name}>
+            <span>{label}</span>
+            <input name={name} type="number" min="0" step="any" defaultValue={filters[name]} placeholder={placeholder} />
+          </label>
+        ))}
+        <label className="scan-filter scan-sort">
+          <span>Sort by</span>
+          <select name="sort" defaultValue={filters.sort ?? ""}>
+            <option value="">Default (holdings first)</option>
+            <option value="research">Highest research score</option>
+            <option value="yield">Highest dividend yield</option>
+            <option value="fair">Cheapest vs fair range</option>
+          </select>
+        </label>
+        <div className="scan-filter-actions">
+          <button type="submit" className="scan-apply">Apply filters &amp; sort</button>
+          {activeParams.size > 0 ? (
+            <Link className="scan-reset" href="/market#companies">
+              Clear filters
+            </Link>
+          ) : null}
+        </div>
       </form>
       <p className="scan-list-note">
-        Your held stocks appear first within the current filters. {" "}
-        Scores are out of 100. The Buy rank shows where the research score ranks among all stocks (top 4% means it beats 96 in 100) and is held back when a safety check fails; it is a rank, not a buy signal. The coloured label shows today&apos;s price against the fair range, the main guide to a good entry. Open a company for research;
-        expand its review for coverage and exclusions.
+        Budget uses the saved close for 100 shares, before fees. Yield is based on past payments, not a forecast.
+        Scores are out of 100. The Buy rank compares research scores across all stocks; it is not a buy signal.
+        The coloured label compares the saved price with the fair range. Research, not a buy or sell instruction.
       </p>
       {visible.length ? (
         <table className="scan-table" role="table">
@@ -178,6 +217,14 @@ export function MarketResults({
                     <span className="scan-company-name">
                       {String(row.name ?? ticker)}
                     </span>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {row.companyType ? `${companyTypes[row.companyType]} · ` : ""}
+                      {row.lotCost === null ? "Lot cost unavailable" : `${formatMyr(row.lotCost)} / lot`}
+                      {" · "}
+                      {row.sizeInBillions === null ? "Size unavailable" : `RM${sizeFormat.format(row.sizeInBillions)}bn size`}
+                      {" · "}
+                      {row.dividendYield === null ? "Yield unavailable" : `${yieldFormat.format(row.dividendYield)} yield`}
+                    </p>
                     <FairRangePill range={fairRanges[ticker]} />
                   </td>
                   <td role="cell">
@@ -300,7 +347,7 @@ export function MarketResults({
         <div className="scan-empty">
           <Search size={24} aria-hidden="true" />
           <h3>No companies match these filters</h3>
-          <p>Try another ticker, company name or sector.</p>
+          <p>Try a different search or loosen your filters.</p>
           <Link href="/market#companies">Clear filters</Link>
         </div>
       )}

@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { StockPriceWatch } from "@/components/alerts/stock-price-watch";
 import { CategoryDisclosure } from "@/components/research/category-disclosure";
 import { StatusLabel } from "@/components/research/status-label";
+import { StockPortfolioControls } from "@/components/research/stock-portfolio-controls";
 import {
   DataQualitySection,
   ResearchScoreCard,
@@ -291,6 +292,7 @@ export default async function ResearchPage({
           {instrument.sector ? ` · ${instrument.sector}` : ""}
           {instrument.industry ? ` · ${instrument.industry}` : ""}
         </p>
+        <StockPortfolioControls key={instrument.ticker} ticker={instrument.ticker} lastClose={close} />
       </header>
 
       <StockBrief brief={brief} ticker={instrument.ticker} />
@@ -346,10 +348,19 @@ export default async function ResearchPage({
         </section>
       </div>
 
-      <PriceChart ticker={instrument.ticker} points={prices} />
-
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading price watch…</p>}>
-        <StockPriceWatch ticker={instrument.ticker} fairRange={fairRange} />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading price history and watch…</p>}>
+        <StockPriceWatch
+          ticker={instrument.ticker}
+          fairRange={fairRange}
+          renderChart={(watch) => (
+            <PriceChart
+              ticker={instrument.ticker}
+              points={prices}
+              fairRange={fairRange.available ? { low: fairRange.low, high: fairRange.high } : undefined}
+              watchTarget={watch?.kind !== "fair-range" ? watch?.target : undefined}
+            />
+          )}
+        />
       </Suspense>
 
       <div className="stock-details-grid grid items-start gap-3 md:grid-cols-2">

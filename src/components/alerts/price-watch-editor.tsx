@@ -15,7 +15,7 @@ export function PriceWatchEditor({ ticker, initialWatch, fairRangeText }: {
   const router = useRouter();
   const [watch, setWatch] = useState(initialWatch);
   const [kind, setKind] = useState<PriceWatch["kind"]>(initialWatch?.kind ?? "target");
-  const [target, setTarget] = useState(initialWatch?.kind === "target" ? String(initialWatch.target) : "");
+  const [target, setTarget] = useState(initialWatch && initialWatch.kind !== "fair-range" ? String(initialWatch.target) : "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -29,7 +29,7 @@ export function PriceWatchEditor({ ticker, initialWatch, fairRangeText }: {
       const response = await fetch(`/api/price-watches/${encodeURIComponent(ticker)}`, remove ? { method: "DELETE" } : {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(kind === "target" ? { kind, target: Number(target) } : { kind }),
+        body: JSON.stringify(kind === "fair-range" ? { kind } : { kind, target: Number(target) }),
       });
       const result = await response.json() as { watch: PriceWatch | null; error?: string };
       if (!response.ok) {
@@ -50,8 +50,9 @@ export function PriceWatchEditor({ ticker, initialWatch, fairRangeText }: {
     <>
       <p className="text-sm text-muted-foreground">
         {watch?.kind === "target" ? `Watching for a close at or below ${formatSharePrice(watch.target)}.`
-          : watch?.kind === "fair-range" ? "Watching for a close that moves into the Genesis fair range."
-            : "Get an alert when a saved closing price meets your rule."}{" "}
+          : watch?.kind === "above-target" ? `Watching for a close above ${formatSharePrice(watch.target)}.`
+            : watch?.kind === "fair-range" ? "Watching for a close that moves into the Genesis fair range."
+              : "Get an alert when a saved closing price meets your rule."}{" "}
         <Link href="/alerts" className="underline underline-offset-4">See Alerts</Link>
       </p>
       <form className="mt-3 flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void update(); }}>
@@ -60,10 +61,11 @@ export function PriceWatchEditor({ ticker, initialWatch, fairRangeText }: {
             Alert when
             <select className={field} value={kind} onChange={(event) => setKind(event.target.value as PriceWatch["kind"])}>
               <option value="target">Close is at or below my target</option>
+              <option value="above-target">Close is above my target</option>
               <option value="fair-range">Close enters the Genesis fair range</option>
             </select>
           </label>
-          {kind === "target" && (
+          {kind !== "fair-range" && (
             <label className="flex flex-col gap-1 text-sm">
               Target price (RM per share)
               <input className={field} type="number" min="0.001" step="0.001" required value={target} onChange={(event) => setTarget(event.target.value)} placeholder="e.g. 2.50" />

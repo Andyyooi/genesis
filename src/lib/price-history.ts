@@ -131,12 +131,15 @@ export function pricePlot(
   width = 240,
   height = 64,
   padding = 4,
-  options: { calendar?: boolean; overlays?: PricePoint[][] } = {},
+  options: { calendar?: boolean; overlays?: PricePoint[][]; levels?: number[] } = {},
 ) {
   const values = points.map((point) => point.close).filter(validClose);
   if (values.length < 2) return null;
   const overlays = options.overlays ?? [];
-  const allValues = values.concat(overlays.flatMap((series) => series.map((point) => point.close).filter(validClose)));
+  const allValues = values.concat(
+    overlays.flatMap((series) => series.map((point) => point.close).filter(validClose)),
+    options.levels?.filter(validClose) ?? [],
+  );
   const low = Math.min(...allValues);
   const high = Math.max(...allValues);
   const spread = high - low || high * 0.02;

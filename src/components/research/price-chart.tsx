@@ -2,7 +2,8 @@
 
 import { useId, useMemo, useState, type PointerEvent } from "react";
 import { ChartNoAxesCombined } from "lucide-react";
-import { formatSharePrice } from "@/lib/format-myr";
+import { formatFairRangeBounds, formatSharePrice, roundFairEstimate } from "@/lib/format-myr";
+import { usePortfolio } from "@/components/holdings-store";
 import {
   calendarDateTicks,
   formatPriceChange,
@@ -23,18 +24,38 @@ const indicators = [
 const plotWidth = 730;
 const plotHeight = 210;
 const plotPadding = 12;
+const contextLevels = {
+  fairRange: { label: "Genesis fair range", colour: "#a78bfa" },
+  averagePrice: { label: "Your average buy price", colour: "#2dd4bf" },
+  watchTarget: { label: "Your watch target", colour: "#f472b6" },
+} as const;
+type ContextLevel = keyof typeof contextLevels;
 
 export function PriceChart({
   ticker,
   points,
+  fairRange,
+  watchTarget,
 }: {
   ticker: string;
   points: PricePoint[];
+  fairRange?: { low: number; high: number };
+  watchTarget?: number;
 }) {
   const [range, setRange] = useState<PriceRange>("3M");
   const [inspection, setInspection] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [enabled, setEnabled] = useState<number[]>(() => indicators.map((indicator) => indicator.window));
+  const [hiddenLevels, setHiddenLevels] = useState<ContextLevel[]>([]);
+  const { portfolio } = usePortfolio();
+  const averagePrice = portfolio.holdings.find((holding) => holding.ticker === ticker)?.averagePrice;
+  const levels: { id: ContextLevel; price: number; low?: number }[] = [];
+  if (fairRange && validClose(fairRange.low) && validClose(fairRange.high) && fairRange.low <= fairRange.high) {
+    levels.push({ id: "fairRange", price: roundFairEstimate(fairRange.high), low: roundFairEstimate(fairRange.low) });
+  }
+  if (validClose(averagePrice)) levels.push({ id: "averagePrice", price: averagePrice });
+  if (validClose(watchTarget)) levels.push({ id: "watchTarget", price: watchTarget });
+  const activeLevels = levels.filter(({ id }) => !hiddenLevels.includes(id));
   const chartId = useId();
   const selected = selectPriceRange(points, range);
   const averages = useMemo(() => indicators.map(({ window }) => movingAverage(points, window)), [points]);
@@ -47,6 +68,7 @@ export function PriceChart({
   const plot = pricePlot(selected, plotWidth, plotHeight, plotPadding, {
     calendar: true,
     overlays: active.map((series) => series.values),
+    levels: activeLevels.flatMap(({ price, low }) => low === undefined ? [price] : [low, price]),
   });
   const dateTicks = calendarDateTicks(selected);
   const change = priceChange(selected);
@@ -140,6 +162,28 @@ export function PriceChart({
               <p className="mt-1">Each line averages the last 50 or 200 trading closes to smooth daily swings. A line starts only when enough saved prices are available.</p>
             </details>
           </div>
+          {levels.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Research and personal price levels">
+              {levels.map(({ id, price, low }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={!hiddenLevels.includes(id)}
+                  className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs aria-pressed:bg-muted"
+                  onClick={() => setHiddenLevels((current) => current.includes(id)
+                    ? current.filter((item) => item !== id) : [...current, id])}
+                >
+                  <span
+                    className={low === undefined ? "h-0.5 w-3" : "h-2 w-3 rounded-sm opacity-60"}
+                    style={{ backgroundColor: contextLevels[id].colour }}
+                    aria-hidden="true"
+                  />
+                  {contextLevels[id].label}: {low === undefined ? formatSharePrice(price) : formatFairRangeBounds({ low, high: price })}
+                </button>
+              ))}
+              {fairRange && <p className="text-xs text-muted-foreground">Latest fair-range estimate shown across the chart, not a historical range.</p>}
+            </div>
+          )}
           <div className="price-plot">
           <div className="relative min-w-0">
           <svg
@@ -158,6 +202,20 @@ export function PriceChart({
               or open the saved-price table for exact values. This is not a live
               chart.
             </desc>
+            {activeLevels.map(({ id, price, low }) => low === undefined ? (
+              <line key={id} x1={plot.xAtFraction(0)} x2={plot.xAtFraction(1)}
+                y1={plot.y(price)} y2={plot.y(price)}
+                stroke={contextLevels[id].colour} strokeWidth="1.5"
+                strokeDasharray={id === "watchTarget" ? "3 3" : "8 4"} vectorEffect="non-scaling-stroke">
+                <title>{contextLevels[id].label}</title>
+              </line>
+            ) : (
+              <rect key={id} x={plot.xAtFraction(0)} width={plot.xAtFraction(1) - plot.xAtFraction(0)}
+                y={plot.y(price)} height={Math.max(1, plot.y(low) - plot.y(price))}
+                fill={contextLevels[id].colour} fillOpacity="0.2">
+                <title>{contextLevels[id].label}</title>
+              </rect>
+            ))}
             {[0, 0.5, 1].map((fraction) => {
               const value = plot.min + (plot.max - plot.min) * fraction;
               const y = plot.y(value);

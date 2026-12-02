@@ -33,7 +33,7 @@
 .site-header button[data-slot='button']:hover:not(:disabled) { background: var(--muted); }
 .site-nav a { color: #b2b3c1; }
 .site-nav a:hover { background: var(--muted); color: white; }
-.site-nav a[aria-current='page'] { background: var(--brand-soft); color: white; box-shadow: inset 0 -2px #8565d3; }
+.site-nav a[aria-current] { background: var(--brand-soft); color: white; box-shadow: inset 0 -2px #8565d3; }
 main > header h1, main > section > h2, main > section > div > h2, .company-symbol { color: var(--foreground); }
 .section-kicker, .pulse-label, .pulse-number > span, .workspace-options, .workspace-options select,
 .workspace-footnote, .context-line, .research-note, .chart-inspector, .radar-rank, .radar-score small { color: var(--muted-foreground); }
@@ -103,7 +103,7 @@ main > header h1, main > section > h2, main > section > div > h2, .company-symbo
 .scan-count, .scan-table th { background: #1c1f2b; color: #b2b3c1; }
 .scan-search, .scan-filter select { background: #0e1018; }
 .scan-search, .scan-filter, .scan-pagination nav > a, .scan-pagination nav > span:not(.scan-page-number) { border-color: var(--input); }
-.scan-search input, .scan-filter select { color: var(--foreground); }
+.scan-search input, .scan-filter select, .scan-filter input { color: var(--foreground); }
 .scan-table tbody tr:hover, .scan-pagination nav > a:hover, .scan-review-content { background: #1c1f2b; }
 .scan-score { color: var(--foreground); }
 .scan-empty h3, .scan-review-content strong { color: var(--foreground); }

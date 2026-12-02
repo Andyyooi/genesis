@@ -22,6 +22,9 @@ describe("price watch storage", () => {
       await writer.save(fair);
       expect(await reader.list()).toHaveLength(2);
       expect(await reader.get(fair.ticker)).toEqual(fair);
+      const rising: PriceWatch = { ticker: fair.ticker, kind: "above-target", target: 3 };
+      await writer.save(rising);
+      expect(await reader.get(rising.ticker)).toEqual(rising);
       await writer.remove(fair.ticker);
       expect(await reader.list()).toEqual([{ ...target, ticker: "OTHER" }]);
     } finally {

@@ -1,4 +1,5 @@
 import type { ListFairRange } from "@/lib/fair-range-summary";
+import { marketCompanyType, marketLotCost } from "@/market/filters";
 
 export function toMarketResultRow(row: Record<string, unknown>, buyScore: number | null) {
   return {
@@ -15,6 +16,10 @@ export function toMarketResultRow(row: Record<string, unknown>, buyScore: number
     eligible: row.eligible,
     instrumentType: row.instrumentType,
     researchProfile: row.researchProfile,
+    companyType: marketCompanyType(row),
+    lotCost: marketLotCost(row.price),
+    sizeInBillions: typeof row.marketCap === "number" && Number.isFinite(row.marketCap) ? row.marketCap / 1e9 : null,
+    dividendYield: typeof row.dividendYield === "number" && Number.isFinite(row.dividendYield) ? row.dividendYield : null,
     freshness: row.freshness,
     availableFactors: row.availableFactors,
     expectedFactors: row.expectedFactors,
