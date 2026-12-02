@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { emptyLineItems, mergeLineItems } from "@/ingest/merge-line-items";
 import {
   classifyEmptyYahooResult,
   classifyHttpFailure,
   isUnsupportedYahooListing,
 } from "@/providers/fundamental-failures";
-import { parseYahooTimeseries } from "@/providers/yahoo-fundamentals";
+import { parseYahooTimeseries, YahooFundamentalProvider } from "@/providers/yahoo-fundamentals";
 import { yahooSymbolCandidates } from "@/providers/yahoo-symbol-map";
 
 describe("yahoo symbol mapping", () => {
@@ -31,6 +31,42 @@ describe("line-item merge", () => {
 });
 
 describe("yahoo timeseries parse", () => {
+  it("uses quote summary annual accounts when the timeseries only reports dividends", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("getcrumb")) return new Response("crumb");
+      if (url.includes("/finance/timeseries/")) return Response.json({ timeseries: { result: [{
+        annualCashDividendsPaid: [{ asOfDate: "2025-12-31", periodType: "12M", reportedValue: { raw: -25 } }],
+      }] } });
+      if (url.includes("/quoteSummary/")) return Response.json({ quoteSummary: { result: [{
+        incomeStatementHistory: { incomeStatementHistory: [{
+          endDate: Date.parse("2025-12-31") / 1000, totalRevenue: 100, netIncome: 30,
+        }] },
+      }] } });
+      return new Response("");
+    });
+    try {
+      const rows = await new YahooFundamentalProvider().annualPeriods("EXAMPLE.KL");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ periodEnd: "2025-12-31", source: "yahoo-quote-summary",
+        lineItems: { revenue: 100, pat: 30, cashDividendsPaid: 25 } });
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it("stores annual cash payouts as positive amounts and preserves reported zero", () => {
+    const payout = (asOfDate: string, raw: number, periodType = "12M") => ({
+      asOfDate, periodType, reportedValue: { raw },
+    });
+    const rows = parseYahooTimeseries({ timeseries: { result: [{
+      annualCashDividendsPaid: [payout("2023-12-31", -25), payout("2024-12-31", 0),
+        payout("2025-03-31", -7, "3M")],
+    }] } }, "yahoo-timeseries");
+    expect(rows.map(row => row.lineItems.cashDividendsPaid)).toEqual([25, 0]);
+    expect(mergeLineItems(emptyLineItems(), rows[0].lineItems).cashDividendsPaid).toBe(25);
+  });
+
   it("maps annual 12M points and takes abs capex", () => {
     const periods = parseYahooTimeseries(
       {

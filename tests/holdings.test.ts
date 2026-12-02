@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { backupJson, holdingValue, mergeHolding, parseBackup, totalYearlyDividends, yearlyHoldingDividends } from "../src/lib/holdings";
+import { backupJson, holdingDividendYields, holdingValue, mergeHolding, parseBackup, totalYearlyDividends, yearlyHoldingDividends } from "../src/lib/holdings";
 import { annualDividend } from "../src/lib/holding-dividends";
+import { TRAILING_DIVIDEND_BASIS } from "../src/lib/dividend-yield";
 
 const h = { ticker: "MAYBANK", shares: 100, averagePrice: 0.245 };
 describe("holdings", () => {
@@ -61,5 +62,25 @@ describe("yearly holding dividends", () => {
     expect(totalYearlyDividends([yearlyHoldingDividends(100, 0.61), yearlyHoldingDividends(100, zero?.perShare ?? null), null]))
       .toEqual({ total: 61, missing: 1 });
     expect(totalYearlyDividends([null, null])).toEqual({ total: null, missing: 2 });
+  });
+});
+
+describe("holding dividend yields", () => {
+  const trailing = { perShare: 0.5, label: TRAILING_DIVIDEND_BASIS, date: "2026-11-20" };
+
+  it("compares the same trailing dividends with the last close and the owner's average buy price", () => {
+    expect(holdingDividendYields(trailing, 10, 5)).toEqual({ current: 5, onCost: 10 });
+    expect(holdingDividendYields(trailing, null, 5)).toEqual({ current: null, onCost: 10 });
+  });
+
+  it("does not use a reported fiscal year or missing data for yield on cost", () => {
+    expect(holdingDividendYields({ ...trailing, label: "FY2025 full year" }, 10, 5))
+      .toEqual({ current: 5, onCost: null });
+    expect(holdingDividendYields(null, 10, 5)).toEqual({ current: null, onCost: null });
+  });
+
+  it("shows zero for verified zero payments and rejects invalid prices", () => {
+    expect(holdingDividendYields({ ...trailing, perShare: 0 }, 10, 5)).toEqual({ current: 0, onCost: 0 });
+    expect(holdingDividendYields(trailing, 0, NaN)).toEqual({ current: null, onCost: null });
   });
 });

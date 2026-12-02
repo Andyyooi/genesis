@@ -159,33 +159,34 @@ describe("daily price range and throttle", () => {
   });
 
   it("requests each saved ticker once from its earliest pick date, including inactive names", async () => {
+    const refreshTime = () => new Date("2026-11-27T10:00:00Z");
     const now = new Date().toISOString();
     for (const ticker of ["SAVED", "UNSAVED"]) getDb().insert(instruments).values({ ticker, name: ticker, yahooTicker: `${ticker}.KL`, instrumentType: "COMMON_STOCK", listingStatus: ticker === "SAVED" ? "inactive" : "listed", createdAt: now, updatedAt: now }).run();
-    for (const [ticker, pickDate] of [["MAYBANK", "2025-06-02"], ["MAYBANK", "2026-09-25"], ["SAVED", "2024-01-02"]]) {
+    for (const [ticker, pickDate] of [["MAYBANK", "2021-06-02"], ["MAYBANK", "2026-09-25"], ["SAVED", "2019-01-02"]]) {
       for (const basket of ["top-picks", "big-companies"] as const) getDb().insert(trackRecordEntries).values({ ticker, pickDate, basket, rank: 1, entryClose: 10, recordedAt: now }).run();
     }
     seedBar("2026-09-25", 20);
     seedBar("2026-09-26", 21);
-    await importYahooPrices({ listedOnly: true, skipUniverseSeed: true, skipAlerts: true, range: "auto", refreshTrackRecordHistory: true, rateLimitMs: 0 });
+    await importYahooPrices({ listedOnly: true, skipUniverseSeed: true, skipAlerts: true, range: "auto", refreshTrackRecordHistory: true, rateLimitMs: 0, now: refreshTime });
     expect(vi.mocked(fetchYahooDailyBars).mock.calls).toEqual([
-      ["MAYBANK.KL", { startDate: "2025-06-02" }],
-      ["SAVED.KL", { startDate: "2024-01-02" }],
-      ["UNSAVED.KL", "2y"],
+      ["MAYBANK.KL", { startDate: "2021-06-02" }],
+      ["SAVED.KL", { startDate: "2019-01-02" }],
+      ["UNSAVED.KL", { startDate: "2021-11-23" }],
     ]);
     const historical = getDb().select().from(priceBars).all().find((bar) => bar.barDate === "2026-09-25");
     expect(historical?.close).toBe(20);
     expect(historical?.adjClose).toBe(10.15);
   });
 
-  it("uses ordinary ranges without saved entries", async () => {
-    await importYahooPrices({ listedOnly: true, skipUniverseSeed: true, skipAlerts: true, range: "auto", refreshTrackRecordHistory: true, rateLimitMs: 0 });
-    expect(vi.mocked(fetchYahooDailyBars).mock.calls).toEqual([["MAYBANK.KL", "2y"]]);
+  it("requests five years for a ticker without saved entries or dividend history", async () => {
+    await importYahooPrices({ listedOnly: true, skipUniverseSeed: true, skipAlerts: true, range: "auto", refreshTrackRecordHistory: true, rateLimitMs: 0, now: () => new Date("2026-11-27T10:00:00Z") });
+    expect(vi.mocked(fetchYahooDailyBars).mock.calls).toEqual([["MAYBANK.KL", { startDate: "2021-11-23" }]]);
   });
 
   it.each([
-    ["2026-10-28", "2025-10-13"],
-    ["2025-10-28", "2024-10-13"],
-  ])("backfills 380 days before the stored close on %s without a saved pick", async (closeDate, startDate) => {
+    ["2026-10-28", "2021-11-23"],
+    ["2025-10-28", "2021-11-23"],
+  ])("backfills five years even with an old stored close on %s", async (closeDate, startDate) => {
     seedBar(closeDate, 10);
     await importYahooPrices({
       now: () => new Date("2026-11-27T10:00:00Z"),
@@ -209,13 +210,28 @@ describe("daily price range and throttle", () => {
     await importYahooPrices(options);
     await importYahooPrices(options);
     expect(vi.mocked(fetchYahooDailyBars).mock.calls).toEqual([
-      ["MAYBANK.KL", { startDate: "2025-11-11" }],
+      ["MAYBANK.KL", { startDate: "2021-11-23" }],
       ["MAYBANK.KL", "5d"],
     ]);
     const id = getDb().select().from(instruments).get()!.id;
     expect(loadDividendCoverage(id)).toMatchObject({
       from: "2025-11-13", through: "2026-11-27", events: [{ exDate: dividend.exDate, amount: 0.15 }],
     });
+  });
+
+  it("saves long dividend history without expanding the price snapshot", async () => {
+    const now = () => new Date("2026-11-27T10:00:00Z");
+    seedBar("2026-11-26", 10);
+    const baseBar = { barDate: "2026-11-27", open: 10, high: 10, low: 10, close: 10, adjClose: 10, volume: 100 };
+    const oldest = { ...baseBar, barDate: "2021-11-23" };
+    vi.mocked(fetchYahooDailyBars).mockResolvedValueOnce(Object.assign([oldest, baseBar], { dividendCoverage: {
+      symbol: "MAYBANK.KL", currency: "MYR", from: oldest.barDate, through: baseBar.barDate,
+      events: [{ sourceId: "old-payment", exDate: "2022-05-06", amount: 0.12 }],
+    } }));
+    const report = await importYahooPrices({ now, range: "auto", skipUniverseSeed: true, skipAlerts: true, rateLimitMs: 0 });
+    const id = getDb().select().from(instruments).get()!.id;
+    expect(report.barsInserted).toBe(1);
+    expect(loadDividendCoverage(id)?.events).toEqual([{ exDate: "2022-05-06", amount: 0.12 }]);
   });
 
   it("refreshes the comparison window's adjusted closes after a split without rewriting older closes", async () => {

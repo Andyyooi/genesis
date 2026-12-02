@@ -115,7 +115,27 @@ export function persistAnnualPeriod(
     return "filled";
   }
 
-  if (sameYear.length > 0) return "skipped_other_source";
+  if (sameYear.length > 0) {
+    const filing = sameYear.find(row => row.actualOrEstimate === "actual");
+    const { cashDividendsPaid, ocf, capex } = period.lineItems;
+    if (!filing || period.statementType !== "annual" || period.actualOrEstimate !== "actual" || cashDividendsPaid == null) {
+      return "skipped_other_source";
+    }
+    const items = parseLineItemsJson(filing.lineItemsJson);
+    const saved = items.yahooDividendCashFlow;
+    const yahooDividendCashFlow = {
+      cashDividendsPaid: saved?.cashDividendsPaid ?? cashDividendsPaid,
+      ocf: saved?.ocf ?? ocf,
+      capex: saved?.capex ?? capex,
+      availableAt: saved?.availableAt ?? period.availableAt,
+    };
+    if (JSON.stringify(saved) === JSON.stringify(yahooDividendCashFlow)) return "unchanged";
+    db.update(financialPeriods)
+      .set({ lineItemsJson: JSON.stringify({ ...items, yahooDividendCashFlow }) })
+      .where(eq(financialPeriods.id, filing.id))
+      .run();
+    return "filled";
+  }
 
   const dates = availabilityPatch(
     {
