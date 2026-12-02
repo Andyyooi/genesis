@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   }
   const quotes = tickers.map(ticker => {
     const data = scoreTicker(ticker);
-    if (!data) return { ticker, signals: [], price: null, priceDate: null, score: null, annualDividend: null, warnings: ["Stock is no longer in the published universe."] };
+    if (!data) return { ticker, sector: null, signals: [], price: null, priceDate: null, score: null, annualDividend: null, warnings: ["Stock is no longer in the published universe."] };
     const { result, instrument } = data;
     const bar = [...data.bars].filter(b => b.close !== null).sort((a, b) => b.barDate.localeCompare(a.barDate))[0];
     const price = bar?.close ?? null;
@@ -80,7 +80,7 @@ export async function GET(request: Request) {
       ...(!bar ? ["Price unavailable"] : Date.now() - Date.parse(bar.barDate) > 7 * 86400000 ? [`Stored price is over 7 days old (${bar.barDate}).`] : []),
       ...alerts.filter(a => a.ticker === ticker).map(a => `${a.title}: ${a.why}`),
     ];
-    return { ticker, signals, fairRange: fairRanges[ticker], price, priceDate: bar?.barDate ?? null, score: inactive ? null : result.researchScore, annualDividend: dividend, warnings: [...new Set(warnings)] };
+    return { ticker, sector: instrument.sector ?? null, signals, fairRange: fairRanges[ticker], price, priceDate: bar?.barDate ?? null, score: inactive ? null : result.researchScore, annualDividend: dividend, warnings: [...new Set(warnings)] };
   });
   return Response.json({ universe, quotes, watchesUnavailable }, { headers: { "Cache-Control": "private, no-store" } });
 }

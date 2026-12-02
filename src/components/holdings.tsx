@@ -10,11 +10,14 @@ import { formatScore100 } from "@/lib/research-copy";
 import { FairRangePill } from "@/components/research/fair-range-pill";
 import type { ListFairRange } from "@/lib/fair-range-summary";
 import { isOwnedStockSignal, type HoldingSignal } from "@/lib/holding-signals";
+import { portfolioBalance } from "@/lib/portfolio-balance";
 
-type Quote = { ticker: string; fairRange?: ListFairRange; price: number | null; priceDate: string | null; score: number | null; annualDividend: DividendBasis | null; warnings: string[]; signals: HoldingSignal[] };
+type Quote = { ticker: string; sector: string | null; fairRange?: ListFairRange; price: number | null; priceDate: string | null; score: number | null; annualDividend: DividendBasis | null; warnings: string[]; signals: HoldingSignal[] };
 type Data = { universe: { ticker: string; name: string }[]; quotes: Quote[]; watchesUnavailable: boolean };
 const priceText = (n: number | null) => n === null ? "Unavailable" : `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 3, maximumFractionDigits: 5 })}`;
 const button = "rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted";
+const sectorColors = ["bg-sky-600", "bg-emerald-600", "bg-violet-500", "bg-amber-500", "bg-rose-500", "bg-teal-600"];
+const percentText = new Intl.NumberFormat("en-MY", { style: "percent", maximumFractionDigits: 1 });
 
 function downloadBackup(rows: Holding[], filename: string) {
   const url = URL.createObjectURL(new Blob([backupJson(rows)], { type: "application/json" }));
@@ -59,7 +62,10 @@ export function Holdings() {
     return { cost: sum.cost + v.cost, value: sum.value + (v.value ?? 0), missing: sum.missing || v.value === null };
   }, { cost: 0, value: 0, missing: false });
   const dividends = totalYearlyDividends(holdings.map(h => h.dividend));
-  const dividendsLoaded = holdings.every(h => h.quote);
+  const quotesLoaded = holdings.every(h => h.quote);
+  const balance = quotesLoaded ? portfolioBalance(holdings.map(({ h, quote, value }) => ({
+    ticker: h.ticker, sector: quote?.sector ?? null, value: value.value,
+  }))) : null;
   return <>
     <section className="market-card p-5 flex flex-wrap items-center justify-between gap-4">
       <p className="max-w-2xl text-sm text-muted-foreground">{saved.mode === "server"
@@ -116,7 +122,7 @@ export function Holdings() {
       <div className="market-card border-emerald-300 p-5 [overflow-wrap:anywhere] dark:border-emerald-800">
         <h2 className="font-semibold">Estimated yearly dividends — total</h2>
         <p className="mt-1 text-2xl font-semibold text-emerald-700 dark:text-emerald-300">{dividends.total === null
-          ? dividendsLoaded ? "No dividend data" : "Dividend data not loaded"
+          ? quotesLoaded ? "No dividend data" : "Dividend data not loaded"
           : formatMyr(dividends.total)}</p>
         {dividends.total !== null && dividends.missing > 0 && <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
           Partial total: {dividends.missing} {dividends.missing === 1 ? "holding" : "holdings"} not included.
@@ -126,9 +132,28 @@ export function Holdings() {
           <p className="mt-2">We multiply your shares by cash dividends per share over the last 12 months by ex-dividend date, or the latest full financial year with reported dividends. We leave out stocks without usable data. Payments can change; this is not a promise of what you’ll receive.</p>
         </details>
       </div>
+      {balance && <section aria-labelledby="sector-mix-title" className="market-card min-w-0 p-5">
+        <h2 id="sector-mix-title" className="font-semibold">Sector mix</h2>
+        <p className="mt-1 text-sm text-muted-foreground">A view of your portfolio balance at stored prices, for research, not a buy/sell instruction.</p>
+        {balance.sectors.length > 0 ? <ul className="mt-4 space-y-3 text-sm">
+          {balance.sectors.map(({ name, value, percent }, index) => <li key={name} className="min-w-0">
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 [overflow-wrap:anywhere]">
+              <span className="min-w-0 font-medium">{name}</span>
+              <span className="min-w-0 tabular-nums">{formatMyr(value)} · {percentText.format(percent / 100)} of portfolio</span>
+            </div>
+            <div aria-hidden="true" className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+              <div className={`h-full rounded-full ${sectorColors[index % sectorColors.length]}`} style={{ width: `${percent}%` }} />
+            </div>
+          </li>)}
+        </ul> : <p className="mt-3 text-sm text-muted-foreground">Sector percentages are unavailable without a positive total market value.</p>}
+        {balance.missing > 0 && <p className="mt-3 text-sm text-muted-foreground">
+          {balance.missing} {balance.missing === 1 ? "holding" : "holdings"} without a price not included.
+        </p>}
+      </section>}
       <p className="text-sm text-muted-foreground">Stored prices, not live quotes. Gains exclude fees and dividends. Genesis scores are research scores out of 100, not buy signals.</p>
       {data?.watchesUnavailable && <p role="status" className="text-sm">Price watches couldn’t be checked right now.</p>}
       <ul className="space-y-4">{holdings.map(({ h, quote: q, value: v, dividend }) => {
+          const share = balance?.shares.get(h.ticker);
           const flags = q?.signals.filter(signal => isOwnedStockSignal(signal.kind)) ?? [];
           const yieldPct = q?.annualDividend && q.price !== null && Number.isFinite(q.price) && q.price > 0
             ? 100 * q.annualDividend.perShare / q.price
@@ -160,7 +185,7 @@ export function Holdings() {
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Avg cost / share</dt><dd className="mt-1 font-medium">{priceText(h.averagePrice)}</dd></div>
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Latest price / share</dt><dd className="mt-1 font-medium">{priceText(q?.price ?? null)}<span className="mt-1 block text-xs font-normal text-muted-foreground">{q?.priceDate ?? "No price date"}</span></dd></div>
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Cost</dt><dd className="mt-1 font-medium">{formatMyr(v.cost)}</dd></div>
-              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Market value</dt><dd className="mt-1 font-medium">{v.value === null ? "Unavailable" : formatMyr(v.value)}</dd></div>
+              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Market value</dt><dd className="mt-1 font-medium">{v.value === null ? "Unavailable" : formatMyr(v.value)}{share !== undefined && <span className="mt-1 block text-xs font-normal text-muted-foreground">{percentText.format(share / 100)} of portfolio</span>}</dd></div>
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Gain RM / %</dt><dd className={`mt-1 font-medium ${v.gain !== null && v.gain < 0 ? "text-red-600 dark:text-red-300" : ""}`}>{v.gain === null ? "Unavailable" : formatMyr(v.gain)}<span className="block">{v.gainPercent === null ? "" : `${v.gainPercent.toFixed(2)}%`}</span></dd></div>
               <div className="min-w-0"><dt className="text-xs text-muted-foreground">Genesis score</dt><dd className="mt-1 font-medium">{formatScore100(q?.score ?? null)}</dd></div>
             </dl>

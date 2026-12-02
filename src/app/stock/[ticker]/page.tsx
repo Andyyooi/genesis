@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { StockPriceWatch } from "@/components/alerts/stock-price-watch";
 import { CategoryDisclosure } from "@/components/research/category-disclosure";
 import { StatusLabel } from "@/components/research/status-label";
+import { StockPortfolioControls } from "@/components/research/stock-portfolio-controls";
 import {
   DataQualitySection,
   ResearchScoreCard,
@@ -291,6 +292,7 @@ export default async function ResearchPage({
           {instrument.sector ? ` · ${instrument.sector}` : ""}
           {instrument.industry ? ` · ${instrument.industry}` : ""}
         </p>
+        <StockPortfolioControls key={instrument.ticker} ticker={instrument.ticker} lastClose={close} />
       </header>
 
       <StockBrief brief={brief} ticker={instrument.ticker} />
