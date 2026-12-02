@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -30,7 +31,7 @@ import {
   type OpportunityRow,
 } from "@/opportunities/lists";
 import { scanWatchlist, toWorkspaceRow } from "@/opportunities/scan";
-import { parseTopPicksOptions } from "@/opportunities/top-picks";
+import { defaultTopPicksSettings, getTopPicksStore, parseTopPicksOptions, readTopPicksCookie, TOP_PICKS_SETTINGS_KEY } from "@/lib/top-picks-settings";
 import { loadPriceCheck } from "@/refresh/price-check";
 import { loadListFairRanges } from "@/fair-value/load-list-ranges";
 
@@ -49,10 +50,29 @@ function listHref(
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
-  const topPicksOptions = parseTopPicksOptions(params);
-  const topPicksPreservedParams = Object.fromEntries(Object.entries(params).filter(([key, value]) => key !== "qualityTilt" && key !== "lotBudget" && typeof value === "string")) as Record<string, string>;
   const value = (key: string) =>
     typeof params[key] === "string" ? (params[key] as string) : undefined;
+  const pickSettingsError = value("pickSettingsError");
+  let topPicksError = pickSettingsError === "budget" ? "Enter a positive lot budget, or leave it blank." :
+    pickSettingsError === "save" ? "Couldn’t save your pick settings. Try again." : undefined;
+  const linkedOptions = value("qualityTilt") !== undefined || value("lotBudget") !== undefined
+    ? parseTopPicksOptions(params) : undefined;
+  const topPicksOptions = linkedOptions ?? await (async () => {
+    const store = getTopPicksStore();
+    if (!store) return readTopPicksCookie((await cookies()).get(TOP_PICKS_SETTINGS_KEY)?.value);
+    try {
+      return await store.read();
+    } catch {
+      topPicksError ??= "Couldn’t load your saved pick settings.";
+      return defaultTopPicksSettings;
+    }
+  })();
+  const topPicksPreservedParams = new URLSearchParams();
+  for (const [name, param] of Object.entries(params)) {
+    if (!["qualityTilt", "lotBudget", "pickSettingsError"].includes(name) && typeof param === "string") {
+      topPicksPreservedParams.set(name, param);
+    }
+  }
   const listId = parseListId(value("list"));
   const sortId = parseDashboardSort(value("sort"));
   const flagFilters = parseDashboardFilters({
@@ -65,8 +85,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     profile: value("profile"),
   });
   const filterQuery = {
-    qualityTilt: topPicksOptions.qualityTilt ? "on" : undefined,
-    lotBudget: topPicksOptions.lotBudget?.toString(),
+    qualityTilt: linkedOptions ? (linkedOptions.qualityTilt ? "on" : "off") : undefined,
+    lotBudget: linkedOptions?.lotBudget?.toString(),
     type: flagFilters.instrumentType,
     shariah: flagFilters.shariah ? "yes" : undefined,
     board: flagFilters.board,
@@ -331,7 +351,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           aria-label="Research context"
         >
           <PriceCheckCard report={priceCheck.report} fromRefresh={priceCheck.fromRefresh} />
-          <TopPicks key={JSON.stringify(topPicksOptions)} options={topPicksOptions} preservedParams={topPicksPreservedParams} />
+          <TopPicks key={JSON.stringify(topPicksOptions)} options={topPicksOptions} returnQuery={topPicksPreservedParams.toString()} error={topPicksError} />
           <section className="market-card p-5">
             <div className="mb-4 flex items-center gap-2">
               <Activity className="size-4 text-primary" aria-hidden="true" />

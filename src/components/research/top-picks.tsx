@@ -4,11 +4,11 @@ import { loadTopPicks, pickReasons, type TopPicksOptions } from "@/opportunities
 import { formatScore100, warningPenaltySummary } from "@/lib/research-copy";
 import { loadListFairRanges } from "@/fair-value/load-list-ranges";
 import { FairRangePill } from "./fair-range-pill";
+import { TopPicksList } from "./top-picks-list";
 
-export function TopPicks({ options = {}, preservedParams = {} }: { options?: TopPicksOptions; preservedParams?: Record<string, string> }) {
+export function TopPicks({ options = {}, returnQuery, error }: { options?: TopPicksOptions; returnQuery: string; error?: string }) {
   const { summary, picks, excluded, exclusions, settings, priceDate, stalePrices } = loadTopPicks(options);
-  const shown = picks.slice(0, 3);
-  const fairRanges = loadListFairRanges(shown.map((pick) => pick.ticker));
+  const fairRanges = loadListFairRanges(picks.map((pick) => pick.ticker));
   const money = (value: number) => `RM${value.toLocaleString("en-MY", { notation: "compact", maximumFractionDigits: 1 })}`;
   return (
     <section className="market-card overflow-hidden">
@@ -24,15 +24,16 @@ export function TopPicks({ options = {}, preservedParams = {} }: { options?: Top
       <p className="px-5 pb-3 text-xs text-muted-foreground">
         {options.qualityTilt ? "Quality-tilted scores for general companies; published scores for other profiles." : "Highest eligible published research scores."} A starting point, not a buy list: the price against the fair range is the guide to a good entry.
       </p>
-      <form action="/" method="get" className="flex flex-col gap-3 px-5 pb-4 text-xs">
-        {Object.entries(preservedParams).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+      <form action="/api/top-picks-settings" method="post" className="flex flex-col gap-3 px-5 pb-4 text-xs">
+        <input type="hidden" name="returnQuery" value={returnQuery} />
         <label className="flex items-center gap-2"><input type="checkbox" name="qualityTilt" defaultChecked={options.qualityTilt} />Lean towards quality</label>
         <label className="flex flex-col gap-1.5">Max cost per 100-share lot (RM)<input type="number" name="lotBudget" min="0.01" step="0.01" defaultValue={options.lotBudget ?? ""} placeholder="No limit" className="h-9 w-full min-w-0 rounded-lg border bg-background px-3" /></label>
         <button type="submit" className="self-start rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground">Update picks</button>
+        {error && <p role="alert" className="text-destructive">{error}</p>}
       </form>
       {picks.length ? (
-        <ol className="radar-list">
-          {shown.map((pick, index) => {
+        <TopPicksList>
+          {picks.map((pick, index) => {
             const reasons = pickReasons(pick.result);
             const unavailable = pick.result.categories
               .flatMap((category) => category.factors)
@@ -100,7 +101,7 @@ export function TopPicks({ options = {}, preservedParams = {} }: { options?: Top
               </li>
             );
           })}
-        </ol>
+        </TopPicksList>
       ) : (
         <p className="px-5 py-4 text-sm text-muted-foreground">
           {summary ? "No picks meet the company-size, trading-value and selected lot-budget requirements. Try increasing or clearing the lot budget." : "No published picks are available. Check data reports or request a manual refresh."}
