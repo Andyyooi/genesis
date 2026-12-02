@@ -17,7 +17,7 @@ import { PriceSparkline } from "./price-sparkline";
 import { dataConfidenceLabel, formatScore100 } from "@/lib/research-copy";
 import { formatSharePrice } from "@/lib/format-myr";
 import { formatBuyRank } from "@/lib/buy-score";
-import { fairRangeGap, fairRangeSummary, type ListFairRange } from "@/lib/fair-range-summary";
+import { fairRangeSortValue, fairRangeSummary, type ListFairRange } from "@/lib/fair-range-summary";
 import { fairRangeColor } from "./fair-range-pill";
 import type { WatchlistReason } from "@/opportunities/watchlist-selection";
 import {
@@ -45,15 +45,6 @@ export type WorkspaceRow = {
   prices: PricePoint[];
   fairRange?: ListFairRange;
 };
-
-/** Sort key for "Cheapest against fair range": higher is further under the low end. */
-export function entrySortValue(row: WorkspaceRow): number | null {
-  const gap = fairRangeGap(row.fairRange);
-  if (!gap) return null;
-  if (gap.position === "below") return 1000 + gap.percent;
-  if (gap.position === "inside") return 500 - gap.percent;
-  return -gap.percent;
-}
 
 export function ResearchWorkspace({
   rows,
@@ -126,7 +117,7 @@ export function ResearchWorkspace({
         sort === "move"
           ? latestPriceChange(a.prices)
           : sort === "entry"
-            ? entrySortValue(a)
+            ? fairRangeSortValue(a.fairRange)
           : sort === "valuation"
             ? a.valuationScore
             : sort === "research"
@@ -136,7 +127,7 @@ export function ResearchWorkspace({
         sort === "move"
           ? latestPriceChange(b.prices)
           : sort === "entry"
-            ? entrySortValue(b)
+            ? fairRangeSortValue(b.fairRange)
           : sort === "valuation"
             ? b.valuationScore
             : sort === "research"

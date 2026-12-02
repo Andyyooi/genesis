@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarketResults } from "@/components/research/market-results";
 import { toMarketResultRow, visibleFairRanges } from "@/market/result-props";
+import type { MarketFilters } from "@/market/filters";
 
 const { useHeldTickers } = vi.hoisted(() => ({ useHeldTickers: vi.fn(() => new Set<string>()) }));
 vi.mock("@/components/holdings-store", () => ({ useHeldTickers }));
@@ -24,6 +25,7 @@ function render(
   requestedPage = "1",
   selectedRows: Record<string, unknown>[] = rows,
   belowFairRange = false,
+  filters?: MarketFilters,
 ) {
   return renderToStaticMarkup(
     createElement(MarketResults, {
@@ -34,6 +36,7 @@ function render(
       requestedPage,
       fairRanges: {},
       belowFairRange,
+      filters,
     }),
   );
 }
@@ -69,6 +72,16 @@ describe("market explorer results", () => {
     expect(html.indexOf('href="/stock/COMPANY60"')).toBeLessThan(html.indexOf('href="/stock/COMPANY1"'));
     expect(html).not.toContain('href="/stock/COMPANY25"');
     expect(html).toContain("My holding");
+  });
+
+  it("keeps the selected order and carries all URL filters through pagination and the fair-range toggle", () => {
+    useHeldTickers.mockReturnValueOnce(new Set(["COMPANY60"]));
+    const html = render("1", rows, true, { budget: 500, size: 2, type: "bank", yield: 4, sort: "yield" });
+    expect(html).toContain('href="/stock/COMPANY1"');
+    expect(html).not.toContain('href="/stock/COMPANY60"');
+    expect(html).toContain("q=bank+%26+trust&amp;eligibility=eligible&amp;fair=below&amp;budget=500&amp;size=2&amp;type=bank&amp;yield=4&amp;sort=yield&amp;page=2#companies");
+    expect(html).toContain('q=bank+%26+trust&amp;eligibility=eligible&amp;budget=500&amp;size=2&amp;type=bank&amp;yield=4&amp;sort=yield#companies"');
+    expect(html).toContain('<option value="yield" selected="">Highest dividend yield</option>');
   });
 
   it("only sends display fields and available ranges for matching rows", () => {

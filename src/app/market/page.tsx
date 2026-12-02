@@ -10,7 +10,8 @@ import { Disclosure } from "@/components/research/disclosure";
 import { MarketResults } from "@/components/research/market-results";
 import { loadLatestFundamentalsQuality } from "@/market/fundamentals-quality";
 import { loadLatestMarketScan } from "@/market/scan";
-import { filterMarketRows } from "@/market/filters";
+import { filterMarketRows, parseMarketFilters } from "@/market/filters";
+import { loadMarketScanMetrics } from "@/market/load-scan-metrics";
 import { toMarketResultRow, visibleFairRanges } from "@/market/result-props";
 import { formatScore100 } from "@/lib/research-copy";
 import { loadMarketScanFairRanges } from "@/fair-value/load-list-ranges";
@@ -30,8 +31,12 @@ export default async function MarketPage({
       : "";
   const { summary, rows } = loadLatestMarketScan();
   const belowFairRange = params.fair === "below";
-  const fairRanges = loadMarketScanFairRanges(rows.map(row => String(row.ticker)));
-  const visible = filterMarketRows(rows, q, eligibility, { belowFairRange, fairRanges }).map((row) =>
+  const filters = parseMarketFilters(params);
+  const tickers = rows.map(row => String(row.ticker));
+  const fairRanges = loadMarketScanFairRanges(tickers);
+  const metrics = loadMarketScanMetrics(tickers);
+  const scanRows: Record<string, unknown>[] = rows.map(row => ({ ...row, ...metrics.get(String(row.ticker)) }));
+  const visible = filterMarketRows(scanRows, q, eligibility, { ...filters, belowFairRange, fairRanges }).map((row) =>
     toMarketResultRow(row, buyScoreValue(publishedBuyScore({
       researchScore: typeof row.researchScore === "number" ? row.researchScore : null,
       eligible: row.eligible === true,
@@ -222,6 +227,7 @@ export default async function MarketPage({
             total={rows.length}
             query={q}
             eligibility={eligibility}
+            filters={filters}
             requestedPage={typeof params.page === "string" ? params.page : "1"}
           />
         </>
