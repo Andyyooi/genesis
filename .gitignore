@@ -63,3 +63,6 @@ next-env.d.ts
 !/data/raw/announcements-template.csv
 !/data/raw/announcements-sample.csv
 !/data/raw/events-phase16-fixture.json
+
+# Graphify local knowledge graph (not used by the app)
+/graphify-out/
