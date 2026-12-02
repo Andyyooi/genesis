@@ -157,7 +157,7 @@ export function buildStockBrief(args: {
   ].filter(Boolean);
   const pricing = [
     comparisons.length ? `The price is ${comparisons.join(" and ")}.` : null,
-    args.fairRange.available ? args.fairRange.positionText : "No reliable fair range is available to judge this price.",
+    args.fairRange.available ? args.fairRange.positionText : "No reliable fair-range estimate is available.",
   ].filter(Boolean).join(" ");
 
   const dividendName = args.profile === "REIT" ? "Distribution" : "Dividend";

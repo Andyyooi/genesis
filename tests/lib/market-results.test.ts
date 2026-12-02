@@ -42,7 +42,11 @@ function render(
 }
 
 describe("market explorer results", () => {
-  it("preserves the one-tap fair-range filter through search and pagination", () => {
+  it("keeps the fair-range filter optional and preserves it through search and pagination", () => {
+    const unfiltered = render();
+    expect(unfiltered).toContain("Filter by below fair range");
+    expect(unfiltered).not.toContain('name="fair" value="below"');
+    expect(unfiltered).toContain("This is price context, not a forecast.");
     const html = render("1", rows, true);
     expect(html).toContain('name="fair" value="below"');
     expect(html).toContain("q=bank+%26+trust&amp;eligibility=eligible&amp;fair=below&amp;page=2#companies");

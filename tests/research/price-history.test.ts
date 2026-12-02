@@ -202,7 +202,7 @@ describe("price chart geometry", () => {
     expect(html).toContain('stroke="#fbac51"');
   });
 
-  it("shows a fair-range band and this stock's saved levels by default", () => {
+  it("offers the fair range as an optional overlay and keeps personal price levels on by default", () => {
     const portfolio = vi.spyOn(holdingsStore, "usePortfolio").mockReturnValue({
       mode: "browser", busy: false,
       portfolio: { revision: 1, starred: [], holdings: [
@@ -215,10 +215,10 @@ describe("price chart geometry", () => {
       const html = renderToStaticMarkup(createElement(PriceChart, {
         points, ticker: "TEST", fairRange: { low: 2.998, high: 3.503 }, watchTarget: 4,
       }));
-      expect(html).toMatch(/aria-pressed="true"[^>]*>.*Genesis fair range: RM.?3.00 to RM.?3.505/);
+      expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>(?:(?!<\/button>).)*Genesis fair range: RM.?3.00 to RM.?3.505/);
       expect(html).toContain(`Your average buy price: ${formatSharePrice(1.5)}`);
       expect(html).toContain(`Your watch target: ${formatSharePrice(4)}`);
-      expect(html).toMatch(/<rect[^>]*><title>Genesis fair range<\/title><\/rect>/);
+      expect(html).not.toContain("<title>Genesis fair range</title>");
       expect(html).toMatch(/<line[^>]*><title>Your average buy price<\/title><\/line>/);
       expect(html).toMatch(/<line[^>]*><title>Your watch target<\/title><\/line>/);
       const plain = renderToStaticMarkup(createElement(PriceChart, { points, ticker: "UNHELD" }));

@@ -94,14 +94,6 @@ export function MarketResults({
           {total.toLocaleString("en-MY")} names
         </span>
       </div>
-      <div className="px-4 pt-4 sm:px-5">
-        <Link href={toggleHref}
-          aria-current={belowFairRange ? "true" : undefined}
-          className={`inline-flex rounded-lg border px-3 py-2 text-sm font-medium ${belowFairRange ? "border-primary bg-accent text-primary" : "hover:bg-muted"}`}>
-          {belowFairRange ? "Below fair range · On" : "Below fair range"}
-        </Link>
-        <p className="mt-2 text-xs text-muted-foreground">One tap: eligible companies scoring {STRONG_RESEARCH_SCORE}/100 or more, with a saved price below their fair range. Stocks without a usable range are left out.</p>
-      </div>
       {/* Remount uncontrolled fields when submitted filters change via a Link. */}
       <form
         key={activeParams.toString()}
@@ -151,11 +143,14 @@ export function MarketResults({
             <option value="">Default (holdings first)</option>
             <option value="research">Highest research score</option>
             <option value="yield">Highest dividend yield</option>
-            <option value="fair">Cheapest vs fair range</option>
+            <option value="fair">Price vs fair range (low to high)</option>
           </select>
         </label>
         <div className="scan-filter-actions">
           <button type="submit" className="scan-apply">Apply filters &amp; sort</button>
+          <Link className="scan-reset" href={toggleHref} aria-current={belowFairRange ? "true" : undefined}>
+            {belowFairRange ? "Below fair range · On" : "Filter by below fair range"}
+          </Link>
           {activeParams.size > 0 ? (
             <Link className="scan-reset" href="/market#companies">
               Clear filters
@@ -166,7 +161,8 @@ export function MarketResults({
       <p className="scan-list-note">
         Budget uses the saved close for 100 shares, before fees. Yield is based on past payments, not a forecast.
         Scores are out of 100. The Buy rank compares research scores across all stocks; it is not a buy signal.
-        The coloured label compares the saved price with the fair range. Research, not a buy or sell instruction.
+        The optional fair-range filter shows eligible companies scoring {STRONG_RESEARCH_SCORE}/100 or more below their estimated range. This is price context, not a forecast.
+        Research, not a buy or sell instruction.
       </p>
       {visible.length ? (
         <table className="scan-table" role="table">

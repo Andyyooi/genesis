@@ -22,7 +22,7 @@ export function TopPicks({ options = {}, returnQuery, error }: { options?: TopPi
         </div>
       </div>
       <p className="px-5 pb-3 text-xs text-muted-foreground">
-        {options.qualityTilt ? "Quality-tilted scores for general companies; published scores for other profiles." : "Highest eligible published research scores."} A starting point, not a buy list: the price against the fair range is the guide to a good entry.
+        {options.qualityTilt ? "Quality-tilted scores for general companies; published scores for other profiles." : "Highest eligible published research scores."} A starting point for research, not a buy list.
       </p>
       <form action="/api/top-picks-settings" method="post" className="flex flex-col gap-3 px-5 pb-4 text-xs">
         <input type="hidden" name="returnQuery" value={returnQuery} />
@@ -58,7 +58,6 @@ export function TopPicks({ options = {}, returnQuery, error }: { options?: TopPi
                     >
                       {pick.name}
                     </p>
-                    <FairRangePill range={fairRanges[pick.ticker]} />
                   </div>
                   <span className="radar-score">
                     {pick.selectionScore?.toFixed(0) ?? "—"}
@@ -97,6 +96,7 @@ export function TopPicks({ options = {}, returnQuery, error }: { options?: TopPi
                     {pick.result.dataCoverage.periodEnd ?? "unavailable"}.
                     Relative rank is not absolute value.
                   </p>
+                  <FairRangePill range={fairRanges[pick.ticker]} />
                 </details>
               </li>
             );
