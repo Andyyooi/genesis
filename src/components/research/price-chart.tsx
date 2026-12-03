@@ -46,7 +46,7 @@ export function PriceChart({
   const [inspection, setInspection] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [enabled, setEnabled] = useState<number[]>(() => indicators.map((indicator) => indicator.window));
-  const [hiddenLevels, setHiddenLevels] = useState<ContextLevel[]>([]);
+  const [hiddenLevels, setHiddenLevels] = useState<ContextLevel[]>(["fairRange"]);
   const { portfolio } = usePortfolio();
   const averagePrice = portfolio.holdings.find((holding) => holding.ticker === ticker)?.averagePrice;
   const levels: { id: ContextLevel; price: number; low?: number }[] = [];
@@ -181,7 +181,9 @@ export function PriceChart({
                   {contextLevels[id].label}: {low === undefined ? formatSharePrice(price) : formatFairRangeBounds({ low, high: price })}
                 </button>
               ))}
-              {fairRange && <p className="text-xs text-muted-foreground">Latest fair-range estimate shown across the chart, not a historical range.</p>}
+              {!hiddenLevels.includes("fairRange") && levels.some(({ id }) => id === "fairRange") && (
+                <p className="text-xs text-muted-foreground">Latest fair-range estimate, not a historical range or a forecast.</p>
+              )}
             </div>
           )}
           <div className="price-plot">

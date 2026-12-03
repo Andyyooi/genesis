@@ -19,15 +19,15 @@ export function FairRangeLine({ range, compact = false }: { range: FairRangeHead
       {range.positionText ? <p>{range.positionText}</p> : null}
       {range.peerNote ? <p className="text-muted-foreground">{range.peerNote}</p> : null}
       <p className="text-muted-foreground">
-        Middle estimate {formatFairEstimate(range.middle)}. {compact ? "An estimate, not a price target." : `Based on ${range.methodCount} valuation methods; see “Fair value” below for details. An estimate to compare against, not a promise the price will get there.`}
+        Middle estimate {formatFairEstimate(range.middle)}. {compact ? "An estimate, not a price target." : `Based on ${range.methodCount} valuation methods. An estimate to compare against, not a promise the price will get there.`}
       </p>
       {range.wideSpread ? (
         <p className="text-amber-800 dark:text-amber-300">
-          {compact ? "The methods disagree; treat this range as rough." : "The methods disagree a lot for this stock, so treat the range as rough. See “Fair value” below for each method."}
+          {compact ? "The methods disagree; treat this range as rough." : "The methods disagree a lot for this stock, so treat the range as rough."}
         </p>
       ) : null}
       {range.caution ? (
-        <p className="text-amber-800 dark:text-amber-300">Some valuation checks raised cautions; see “Fair value” below.</p>
+        <p className="text-amber-800 dark:text-amber-300">Some valuation checks raised cautions.</p>
       ) : null}
     </div>
   );

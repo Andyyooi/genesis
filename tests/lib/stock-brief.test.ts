@@ -40,7 +40,7 @@ describe("stock brief", () => {
     expect(brief.business).toBe("Listed industry: Water.");
     expect(brief.positives.join(" ")).toMatch(/annual profit.*exceeded debt/);
     expect(brief.risks.join(" ")).toMatch(/profit down 20%.*used RM.*Debt rose 100%/);
-    expect(brief.pricing).toMatch(/5\.0× reported annual profit.*33% below reported net assets.*No reliable fair range/);
+    expect(brief.pricing).toMatch(/5\.0× reported annual profit.*33% below reported net assets.*No reliable fair-range estimate/);
     expect(brief.dividend).toContain("3.2% at the last close. Last 12 months (by ex-dividend date)");
     expect(brief.watch).toContain("Check what the extra borrowing funded and whether debt keeps rising.");
     const markup = renderToStaticMarkup(createElement(StockBrief, { brief, ticker: base.ticker }));

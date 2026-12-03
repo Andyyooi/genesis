@@ -40,7 +40,7 @@ export const OPPORTUNITY_LISTS: OpportunityList[] = [
   {
     id: "buy-score",
     label: "Buy rank above 90",
-    description: "Research score ranks ahead of more than 90% of all stocks and passes the safety checks. A rank, not a buy signal: check the price against the fair range.",
+    description: "Research score ranks ahead of more than 90% of all stocks and passes the safety checks. A starting point for research, not a buy signal.",
     disabled: false,
     showWhenEmpty: true,
   },
@@ -53,7 +53,7 @@ export const OPPORTUNITY_LISTS: OpportunityList[] = [
   {
     id: "at-or-below-fair-range",
     label: "At or below fair range",
-    description: "Saved share price within or below the fair range. Requires both a price and a fair range.",
+    description: "Saved share price within or below the estimated fair range. This is price context, not a forecast.",
     disabled: false,
     showWhenEmpty: true,
   },

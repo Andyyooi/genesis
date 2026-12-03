@@ -18,7 +18,6 @@ import { dataConfidenceLabel, formatScore100 } from "@/lib/research-copy";
 import { formatSharePrice } from "@/lib/format-myr";
 import { formatBuyRank } from "@/lib/buy-score";
 import { fairRangeSortValue, fairRangeSummary, type ListFairRange } from "@/lib/fair-range-summary";
-import { fairRangeColor } from "./fair-range-pill";
 import type { WatchlistReason } from "@/opportunities/watchlist-selection";
 import {
   formatPriceChange,
@@ -228,7 +227,7 @@ export function ResearchWorkspace({
             onChange={(event) => setSort(event.target.value)}
           >
             <option value="">List order</option>
-            <option value="entry">Cheapest vs fair range</option>
+            <option value="entry">Price vs fair range (low to high)</option>
             <option value="research">Research score</option>
             <option value="buy">Buy rank</option>
             <option value="valuation">Valuation score</option>
@@ -401,7 +400,7 @@ export function ResearchWorkspace({
                 Change %
               </th>
               <th scope="col">30 observations</th>
-              <th scope="col">Entry check · research</th>
+              <th scope="col">Research · price context</th>
               <th scope="col">Confidence</th>
               <th scope="col">
                 <span className="sr-only">Compare company</span>
@@ -479,7 +478,7 @@ export function ResearchWorkspace({
                     <PriceSparkline points={row.prices} />
                   </td>
                   <td>
-                    <EntryCell row={row} />
+                    <ResearchCell row={row} />
                   </td>
                   <td>
                     <StatusLabel level={row.confidence ?? "LOW"}>
@@ -570,18 +569,18 @@ export function ResearchWorkspace({
   );
 }
 
-function EntryCell({ row }: { row: WorkspaceRow }) {
-  const entry = fairRangeSummary(row.fairRange);
+function ResearchCell({ row }: { row: WorkspaceRow }) {
+  const range = fairRangeSummary(row.fairRange);
   return (
-    <div className="entry-cell">
-      <span
-        className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${fairRangeColor(entry.position)}`}
-        title={entry.text ? `${entry.detail ? `${entry.detail} · ` : ""}${entry.text}` : undefined}
-      >
-        {entry.label}
-      </span>
-      <span className={`block text-[10px] text-muted-foreground tabular-nums ${row.needsVerification ? "score-muted" : ""}`}>
+    <div className="flex flex-col items-start gap-1">
+      <span className={`text-[11px] font-semibold tabular-nums ${row.needsVerification ? "score-muted" : ""}`}>
         Research {row.researchScore === null ? "—" : row.researchScore.toFixed(0)}/100 · Buy rank {formatBuyRank(row.buyScore).toLowerCase()}
+      </span>
+      <span
+        className="text-[11px] text-muted-foreground"
+        title={range.text ? `${range.detail ? `${range.detail} · ` : ""}${range.text}` : undefined}
+      >
+        {range.label}
       </span>
     </div>
   );

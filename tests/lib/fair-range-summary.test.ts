@@ -39,7 +39,6 @@ describe("list fair ranges", () => {
     expect(fairRangeSummary(range("below", 1.2)).label).toBe("Just below fair range");
     const html = renderToStaticMarkup(createElement(FairRangePill, { range: range("above", 1.8) }));
     expect(html).toContain("20% above fair range");
-    expect(html).toContain("amber");
   });
 
   it("says where inside the fair range the price sits", () => {

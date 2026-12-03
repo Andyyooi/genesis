@@ -52,8 +52,6 @@ import { loadPersistedFairValueForPage } from "@/fair-value/load-persisted-page"
 import { FairRangeLine } from "@/components/research/fair-range-line";
 import { fairRangeHeadline } from "@/lib/fair-range";
 import { BUY_SCORE_BACKTEST_NOTE, buyScoreValue, buyScoreVerdict, formatBuyRank } from "@/lib/buy-score";
-import { fairRangeSummary } from "@/lib/fair-range-summary";
-import { fairRangeColor } from "@/components/research/fair-range-pill";
 import { publishedBuyScore } from "@/scoring/published-research-scores";
 import { scoreTicker } from "@/scoring/run-ticker";
 import { PriceChart } from "@/components/research/price-chart";
@@ -232,7 +230,6 @@ export default async function ResearchPage({
   const profileIds = profileMetricIds(result.researchProfile, isReit);
   const fairValue = loadPersistedFairValueForPage(instrument.id);
   const fairRange = fairRangeHeadline(fairValue, close);
-  const entry = fairRangeSummary(fairRange);
   const priceDownFlag = goodCompanyPriceDown({ result, bars, periods, pn17: instrument.pn17, includeSales: !isBank });
   const latestResults = priceDownFlag ? null : latestResultsComparison(periods, { includeSales: !isBank });
   const buy = publishedBuyScore({ researchScore: result.researchScore, eligible: result.eligibility?.eligible === true, needsVerification: result.dataConfidence.needsVerification });
@@ -298,24 +295,11 @@ export default async function ResearchPage({
       <StockBrief brief={brief} ticker={instrument.ticker} />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" aria-label="Price and key numbers">
-        <section className="market-card min-w-0 p-4" aria-label="Price and entry check">
-          <div className="mb-2 grid grid-cols-2 gap-3">
-            <div>
-              <h2 className="text-xs font-medium text-muted-foreground">Last close</h2>
-              <p className="text-xl font-semibold tabular-nums">{formatSharePrice(close)}</p>
-              <p className="text-xs text-muted-foreground">{formatDateSafe(priceDate)}</p>
-            </div>
-            <div>
-              <h2 className="text-xs font-medium text-muted-foreground">Entry check</h2>
-              <p className={`mt-0.5 inline-block rounded-md px-2 py-1 text-sm font-semibold ${fairRangeColor(entry.position)}`}>{entry.label}</p>
-              {entry.text ? <p className="mt-1 text-xs text-muted-foreground tabular-nums">{entry.detail ? `${entry.detail} · ` : ""}{entry.text}</p> : null}
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">Today&apos;s price against the Genesis fair range is the main guide to whether this is a good entry. Research, not a buy or sell instruction.</p>
-          <details className="mt-1.5 text-xs">
-            <summary className="cursor-pointer text-muted-foreground">About this fair range</summary>
-            <div className="mt-1"><FairRangeLine range={fairRange} compact /></div>
-          </details>
+        <section className="market-card min-w-0 p-4" aria-label="Saved price">
+          <h2 className="text-xs font-medium text-muted-foreground">Last close</h2>
+          <p className="text-xl font-semibold tabular-nums">{formatSharePrice(close)}</p>
+          <p className="text-xs text-muted-foreground">{formatDateSafe(priceDate)}</p>
+          <p className="mt-2 text-xs text-muted-foreground">Research, not a buy or sell instruction.</p>
           <StockAnalystTargets ticker={instrument.ticker} />
         </section>
         <section className="market-card min-w-0 p-4" aria-label="Research score and Buy rank">
@@ -431,7 +415,8 @@ export default async function ResearchPage({
         </div>
       </Disclosure>
 
-      <Disclosure title="Fair value" hint="See the price estimates and the checks behind them.">
+      <Disclosure title="Fair value" hint="See the estimated fair range and the checks behind it.">
+        <p className="text-sm text-muted-foreground">The fair range is background information. A price below it does not tell you whether the stock will rise.</p>
         <FairRangeLine range={fairRange} />
         <PersistedFairValue stored={fairValue} />
       </Disclosure>

@@ -21,8 +21,8 @@ export function researchRank(score: number, allScores: readonly number[]): numbe
 
 /**
  * Buy rank (stored as a 0-100 score): where the research score ranks among all scored stocks, capped
- * when the safety checks fail. The fair range is shown beside it as an entry
- * price guide and does not change the score: in the backtest, stocks below
+ * when the safety checks fail. The fair range is valuation context
+ * and does not change the score: in the backtest, stocks below
  * their fair range did not do better than stocks above it.
  */
 export function buyScore(args: {
@@ -64,4 +64,4 @@ export function buyScoreVerdict(score: BuyScore): { label: string; tone: string;
 }
 
 export const BUY_SCORE_BACKTEST_NOTE =
-  "Backtest (Jul 2025 to Jul 2026, mostly a falling market): stocks ranked in the top 10% made money 50% of the time after 3 months, 52% after 6 months and 57% after 12 months, against about 46% for any stock that passed the safety checks and 39-40% for all stocks. It tilts the odds a little; it does not make a gain likely. A high rank is not a buy signal: check the company and use the price against the fair range to judge the entry.";
+  "Backtest (Jul 2025 to Jul 2026, mostly a falling market): stocks ranked in the top 10% made money 50% of the time after 3 months, 52% after 6 months and 57% after 12 months, against about 46% for any stock that passed the safety checks and 39-40% for all stocks. It tilts the odds a little; it does not make a gain likely. A high rank is a starting point for research, not a buy signal.";
