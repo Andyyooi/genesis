@@ -27,6 +27,30 @@ describe("Actions publication validation", () => {
     expect(() => validateRefreshStages(stages(2, 1.5), start)).toThrow(/fundamentals/);
     expect(() => validateRefreshStages(rows.map((r) => r.dataset === "prices" ? { ...r, status: "PARTIAL", failed_count: 2, requested_succeeded_count: 16, never_available_count: 2 } : r), start)).toThrow(/prices/);
   });
+  it("tolerates isolated per-symbol fundamentals unavailability (404/no-data) without masking outages or regressions", () => {
+    const stages = (succeeded: number, failed_count: number, never_available_count: number, symbol_unavailable_count: unknown) =>
+      rows.map((r) =>
+        r.dataset === "fundamentals"
+          ? {
+              ...r,
+              status: "PARTIAL",
+              failed_count,
+              requested_succeeded_count: succeeded,
+              never_available_count,
+              symbol_unavailable_count: symbol_unavailable_count as number,
+            }
+          : r,
+      );
+    expect(() => validateRefreshStages(stages(22, 13, 11, 2), start)).not.toThrow();
+    expect(() => validateRefreshStages(stages(0, 13, 11, 2), start)).not.toThrow();
+    expect(() => validateRefreshStages(stages(22, 16, 11, 5), start)).not.toThrow();
+    expect(() => validateRefreshStages(stages(22, 17, 11, 6), start)).toThrow(/fundamentals/);
+    expect(() => validateRefreshStages(stages(22, 15, 11, 2), start)).toThrow(/fundamentals/);
+    expect(() => validateRefreshStages(stages(22, 13, 11, 3), start)).toThrow(/fundamentals/);
+    expect(() => validateRefreshStages(stages(22, 13, 11, -1), start)).toThrow(/fundamentals/);
+    expect(() => validateRefreshStages(stages(22, 13, 11, 1.5), start)).toThrow(/fundamentals/);
+    expect(() => validateRefreshStages(rows.map((r) => r.dataset === "prices" ? { ...r, status: "PARTIAL", failed_count: 2, requested_succeeded_count: 16, symbol_unavailable_count: 2 } : r), start)).toThrow(/prices/);
+  });
   it("accepts completed refreshes including unavailable fair values, but not absent stages", () => {
     expect(() => validateRefreshStages(rows, start)).not.toThrow();
     expect(() => validateRefreshStages(rows.map((r) => r.dataset === "prices" ? r : { ...r, status: "NO_DATA" }), start)).not.toThrow();

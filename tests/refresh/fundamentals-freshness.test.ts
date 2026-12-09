@@ -9,6 +9,7 @@ import { financialPeriods, instruments, priceBars } from "@/db/schema";
 import { emptyLineItems } from "@/ingest/merge-line-items";
 import { importYahooFundamentals } from "@/market/ingest-fundamentals-yahoo";
 import { loadSteadyDividends } from "@/opportunities/steady-dividends";
+import { FundamentalIngestError } from "@/providers/fundamental-failures";
 import type { FundamentalPeriodDraft, FundamentalProvider } from "@/providers/types";
 import { runDailyRefresh } from "@/refresh/daily";
 import {
@@ -348,12 +349,13 @@ describe("importYahooFundamentals freshness gate", () => {
     expect(after.retrievedAt).toBe(before.retrievedAt);
   });
 
-  it("counts Yahoo having no accounts as never available only when none were ever stored", async () => {
+  it("counts Yahoo having no accounts as never available only when none were ever stored, and tracks per-symbol unavailability separately", async () => {
     const empty = countingProvider({ "*": [] });
     const gate = { freshnessGate: { asOf: new Date("2026-09-26T00:00:00.000Z") } };
     const first = await importYahooFundamentals(empty, gate);
     expect(first.failed.map((f) => f.code)).toEqual(["NO_DATA"]);
     expect(first.neverAvailableNoData).toBe(1);
+    expect(first.symbolUnavailable).toBe(0);
     seedYahooAnnual("MAYBANK", {
       periodEnd: "2024-12-31",
       retrievedAt: "2026-09-01T10:00:00.000Z",
@@ -362,6 +364,27 @@ describe("importYahooFundamentals freshness gate", () => {
     const second = await importYahooFundamentals(countingProvider({ "*": [] }), gate);
     expect(second.failed).toHaveLength(1);
     expect(second.neverAvailableNoData).toBe(0);
+    expect(second.symbolUnavailable).toBe(1);
+    const notFound: FundamentalProvider = {
+      id: "yahoo-test",
+      async annualPeriods() {
+        throw new FundamentalIngestError("TICKER_MAPPING_ERROR", "Yahoo quoteSummary HTTP 404", 404);
+      },
+    };
+    const third = await importYahooFundamentals(notFound, gate);
+    expect(third.failed.map((f) => f.code)).toEqual(["TICKER_MAPPING_ERROR"]);
+    expect(third.neverAvailableNoData).toBe(0);
+    expect(third.symbolUnavailable).toBe(1);
+    const outage: FundamentalProvider = {
+      id: "yahoo-test",
+      async annualPeriods() {
+        throw new FundamentalIngestError("PARSING_ERROR", "Unexpected Yahoo payload", 200);
+      },
+    };
+    const fourth = await importYahooFundamentals(outage, gate);
+    expect(fourth.failed.map((f) => f.code)).toEqual(["PARSING_ERROR"]);
+    expect(fourth.neverAvailableNoData).toBe(0);
+    expect(fourth.symbolUnavailable).toBe(0);
   });
 
   it("persists a new annual period when Yahoo returns one", async () => {
