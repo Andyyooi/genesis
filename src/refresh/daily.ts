@@ -212,6 +212,7 @@ async function refreshFundamentals(
         instrumentsSkippedFresh: report.instrumentsSkippedFresh,
         instrumentsFetched: report.instrumentsFetched,
         neverAvailableNoData: report.neverAvailableNoData ?? 0,
+        symbolUnavailable: report.symbolUnavailable ?? 0,
         recheckAfterDays: DAILY_FUNDAMENTALS_RECHECK_DAYS,
       },
     });

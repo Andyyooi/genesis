@@ -58,6 +58,12 @@ export type YahooFundamentalsReport = {
    * Yahoo has nothing for them, as opposed to a request that went wrong.
    */
   neverAvailableNoData?: number;
+  /**
+   * Per-symbol Yahoo unavailability outside neverAvailableNoData: NO_DATA on
+   * instruments with prior Yahoo annuals, or TICKER_MAPPING_ERROR (e.g. HTTP 404
+   * for a delisted share). Distinct from provider/rate-limit/parsing errors.
+   */
+  symbolUnavailable?: number;
   failed: TypedFundamentalFailure[];
 };
 
@@ -149,6 +155,7 @@ export async function importYahooFundamentals(
   let instrumentsSkippedFresh = 0;
   let instrumentsFetched = 0;
   let neverAvailableNoData = 0;
+  let symbolUnavailable = 0;
   let unsupported = 0;
   const failed: TypedFundamentalFailure[] = [];
   const retrievedAt = new Date().toISOString();
@@ -194,6 +201,7 @@ export async function importYahooFundamentals(
       };
       failed.push(row);
       recordIngestFailure("fundamentals", instrument.ticker, null, row.reason, row.code);
+      symbolUnavailable += 1;
       continue;
     }
 
@@ -253,7 +261,12 @@ export async function importYahooFundamentals(
         failed.push(row);
         recordIngestFailure("fundamentals", instrument.ticker, mappingTried[0] ?? null, row.reason, code);
         const hadYahooAnnuals = existing.some((period) => period.statementType === "annual" && period.source.startsWith("yahoo"));
-        if (code === "NO_DATA" && !hadYahooAnnuals) neverAvailableNoData += 1;
+        if (code === "NO_DATA") {
+          if (hadYahooAnnuals) symbolUnavailable += 1;
+          else neverAvailableNoData += 1;
+        } else if (code === "TICKER_MAPPING_ERROR") {
+          symbolUnavailable += 1;
+        }
         continue;
       }
 
@@ -289,6 +302,7 @@ export async function importYahooFundamentals(
         reason,
       });
       recordIngestFailure("fundamentals", instrument.ticker, mappingTried[0] ?? null, reason, code);
+      if (code === "TICKER_MAPPING_ERROR") symbolUnavailable += 1;
     }
     if (index < listed.length - 1) await sleep(delay);
   }
@@ -309,6 +323,7 @@ export async function importYahooFundamentals(
     instrumentsSkippedFresh,
     instrumentsFetched,
     neverAvailableNoData,
+    symbolUnavailable,
     failed,
   };
   db.insert(ingestReports)

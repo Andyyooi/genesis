@@ -142,8 +142,24 @@ describe("Phase 18B daily refresh", () => {
       rescore: () => ({ kind: "ok" }),
       now: () => new Date("2026-09-24T10:00:00.000Z"),
     });
-    const okStages = getSqlite().prepare("SELECT dataset, status, failed_count, json_extract(metadata_json, '$.requestsSucceeded') AS requested_succeeded_count, json_extract(metadata_json, '$.neverAvailableNoData') AS never_available_count, started_at FROM refresh_runs WHERE run_id = ?").all(ok.runId) as Parameters<typeof validateRefreshStages>[0];
-    expect(okStages.find((r) => r.dataset === "fundamentals")).toMatchObject({ status: "PARTIAL", failed_count: 2, requested_succeeded_count: 16, never_available_count: 2 });
+    const okStages = getSqlite().prepare("SELECT dataset, status, failed_count, json_extract(metadata_json, '$.requestsSucceeded') AS requested_succeeded_count, json_extract(metadata_json, '$.neverAvailableNoData') AS never_available_count, json_extract(metadata_json, '$.symbolUnavailable') AS symbol_unavailable_count, started_at FROM refresh_runs WHERE run_id = ?").all(ok.runId) as Parameters<typeof validateRefreshStages>[0];
+    expect(okStages.find((r) => r.dataset === "fundamentals")).toMatchObject({ status: "PARTIAL", failed_count: 2, requested_succeeded_count: 16, never_available_count: 2, symbol_unavailable_count: 0 });
+    expect(() => validateRefreshStages(okStages.filter((r) => r.dataset !== "fair_value").concat({ dataset: "fair_value", status: "SUCCESS", failed_count: 0, started_at: ok.startedAt }), ok.startedAt)).not.toThrow();
+  });
+  it("publishes when isolated delisted/no-data fundamentals misses occur alongside a fresh-skipped universe", async () => {
+    const failed = [
+      ...Array.from({ length: 11 }, (_, i) => ({ ticker: `NEW${i}`, yahooTicker: `00${i}.KL`, mappingTried: [`00${i}.KL`], code: "NO_DATA" as const, reason: "Yahoo returned no annual statements" })),
+      { ticker: "AIZOPA", yahooTicker: "7219PA.KL", mappingTried: ["7219PA.KL"], code: "TICKER_MAPPING_ERROR" as const, reason: "Yahoo quoteSummary HTTP 404 for 7219PA.KL" },
+      { ticker: "IMPACT", yahooTicker: "0483.KL", mappingTried: ["0483.KL"], code: "NO_DATA" as const, reason: "Yahoo returned no annual statements" },
+    ];
+    const ok = await runDailyRefresh({
+      importPrices: async () => ({ kind: "prices", startedAt: "a", finishedAt: "b", succeeded: ["MAYBANK"], failed: [], barsUpserted: 1 }),
+      importFundamentals: async () => emptyFundReport({ attempted: 1118, instrumentsUnchanged: 1105, instrumentsSkippedFresh: 1083, instrumentsFetched: 35, neverAvailableNoData: 11, symbolUnavailable: 2, failed }),
+      rescore: () => ({ kind: "ok" }),
+      now: () => new Date("2026-12-09T01:25:00.000Z"),
+    });
+    const okStages = getSqlite().prepare("SELECT dataset, status, failed_count, json_extract(metadata_json, '$.requestsSucceeded') AS requested_succeeded_count, json_extract(metadata_json, '$.neverAvailableNoData') AS never_available_count, json_extract(metadata_json, '$.symbolUnavailable') AS symbol_unavailable_count, started_at FROM refresh_runs WHERE run_id = ?").all(ok.runId) as Parameters<typeof validateRefreshStages>[0];
+    expect(okStages.find((r) => r.dataset === "fundamentals")).toMatchObject({ status: "PARTIAL", failed_count: 13, requested_succeeded_count: 22, never_available_count: 11, symbol_unavailable_count: 2 });
     expect(() => validateRefreshStages(okStages.filter((r) => r.dataset !== "fair_value").concat({ dataset: "fair_value", status: "SUCCESS", failed_count: 0, started_at: ok.startedAt }), ok.startedAt)).not.toThrow();
   });
   beforeEach(() => {
