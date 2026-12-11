@@ -17,8 +17,9 @@ export function compactScoreHistory(imagePath: string) {
   try {
     const { changes } = sqlite.prepare(`
       UPDATE score_runs
-      SET evidence_json = NULL, valuation_context_json = NULL
-      WHERE (evidence_json IS NOT NULL OR valuation_context_json IS NOT NULL)
+      SET evidence_json = NULL, valuation_context_json = NULL,
+          category_scores_json = NULL, coverage_json = NULL
+      WHERE COALESCE(evidence_json, valuation_context_json, category_scores_json, coverage_json) IS NOT NULL
         AND id NOT IN (SELECT MAX(id) FROM score_runs GROUP BY instrument_id)
         AND as_of IS NOT (SELECT as_of FROM market_scan_runs ORDER BY id DESC LIMIT 1)
     `).run();

@@ -28,6 +28,9 @@ describe("deployment snapshot compaction", () => {
                (1, 'publication', 65, 'picks evidence', '{}', 'publication'),
                (1, 'newer', 71, 'latest evidence', '{}', 'newer'),
                (2, 'old', 75, 'only evidence', '{}', 'old');
+        UPDATE score_runs SET category_scores_json = '[]', coverage_json = '{}';
+        INSERT INTO score_runs (id, instrument_id, as_of, research_score, category_scores_json, coverage_json, created_at)
+        VALUES (0, 1, 'older', 55, '[]', '{}', 'older');
       `);
       sqlite.close();
       await gzipSqlite(source, sourceGz);
@@ -39,11 +42,14 @@ describe("deployment snapshot compaction", () => {
       try {
         expect(rows.prepare("SELECT research_score, evidence_json, valuation_context_json FROM score_runs ORDER BY id").all())
           .toEqual([
+            { research_score: 55, evidence_json: null, valuation_context_json: null },
             { research_score: 60, evidence_json: null, valuation_context_json: null },
             { research_score: 65, evidence_json: "picks evidence", valuation_context_json: "{}" },
             { research_score: 71, evidence_json: "latest evidence", valuation_context_json: "{}" },
             { research_score: 75, evidence_json: "only evidence", valuation_context_json: "{}" },
           ]);
+        expect(rows.prepare("SELECT category_scores_json, coverage_json FROM score_runs ORDER BY id").raw().all())
+          .toEqual([[null, null], [null, null], ["[]", "{}"], ["[]", "{}"], ["[]", "{}"]]);
       } finally {
         rows.close();
       }
