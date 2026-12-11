@@ -76,7 +76,7 @@ The two data branches retain at most **two reachable snapshot commits**, about *
 
 `npm run build` runs `prebuild`, which downloads from the public, commit-pinned URL `https://raw.githubusercontent.com/Andyyooi/genesis/<commit>/research.db.gz`. No token or new Vercel configuration is needed. An already matching local file skips the download. A network failure, wrong size or checksum fails the build; a download is renamed into place only after verification. `npm run dev` fetches only when the local gzip is missing; use `npm run snapshot:fetch` to explicitly verify/update an existing local copy.
 
-The build creates and bundles a smaller copy. Builds and refreshes keep the full scoring evidence for each stock's latest score and the current Top Picks publication, but retain only the score and summary fields for older runs. Price history, company accounts, fair ranges and the Track record are unchanged. A snapshot over 350 MiB unpacked or 95 MiB compressed is rejected before deployment or publication, so the previous deployment can keep serving.
+The build creates and bundles a smaller copy. Builds and refreshes keep the full scoring details for each stock's latest score and the current Top Picks publication. For older runs, they keep the score and summary fields but clear the evidence, valuation context, category breakdowns, and coverage details from the packaged copy. Price history, company accounts, fair ranges and the Track record are unchanged. A snapshot over 350 MiB unpacked or 95 MiB compressed is rejected before deployment or publication, so the previous deployment can keep serving.
 
 ## Check data health
 
