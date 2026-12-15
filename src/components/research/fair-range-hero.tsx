@@ -16,6 +16,7 @@ const approaches = [
 export function FairRangeHero({ range, stored }: { range: FairRangeHeadline; stored: FairValueRunRead | null }) {
   const result = stored?.ok ? stored.run.result : null;
   const methods = result && !usesBroadGeneralPeers(result) ? result.methods : [];
+  const showPointValues = stored?.ok && stored.run.quality.status === "CLEAR" && stored.run.quality.baseUse === "POINT_OK";
   const isReit = result?.researchProfile === "REIT";
   return <Card className="fair-range-hero">
     <CardHeader className="gap-3">
@@ -48,7 +49,7 @@ export function FairRangeHero({ range, stored }: { range: FairRangeHeadline; sto
               const quality = stored?.ok ? stored.run.quality.methods.find((item) => item.id === id) : null;
               return <div key={id} className="method-line">
                 <p className="text-xs text-muted-foreground">{id === approach.peer ? "Peer median" : "Own-history median"}</p>
-                {method?.available && method.medianMultiple !== null ? <p className="text-sm font-medium tabular-nums">{formatFairValueMultiple(method)} <span className="text-xs font-normal text-muted-foreground">→ {formatMyr(method.methodValue)}</span></p> : <Badge variant="secondary">Not enough data</Badge>}
+                {method?.available && method.medianMultiple !== null ? <p className="text-sm font-medium tabular-nums">{formatFairValueMultiple(method)} {showPointValues && quality?.state !== "FLAGGED" ? <span className="text-xs font-normal text-muted-foreground">→ {formatMyr(method.methodValue)}</span> : <Badge variant="secondary">Estimate withheld</Badge>}</p> : <Badge variant="secondary">Not enough data</Badge>}
                 {quality?.state === "FLAGGED" ? <span className="block text-xs text-amber-800 dark:text-amber-300">Flagged · excluded from range</span> : null}
               </div>;
             })}
