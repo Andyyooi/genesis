@@ -169,17 +169,17 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     <main className="research-home mx-auto flex w-full max-w-[88rem] flex-1 flex-col gap-6 px-4 py-7 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="section-kicker mb-2">BURSA MALAYSIA / YOUR WORKSPACE</p>
+          <p className="section-kicker mb-2">BURSA MALAYSIA / PERSONAL RESEARCH</p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Your market. In focus.
+            Genesis Research
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Less noise. A clearer view of the companies that matter to you.
+            A clearer view of the market. A considered shortlist for your research.
           </p>
         </div>
         <span className="snapshot-chip">
           <span />
-          Saved prices · {latestDate ?? "unavailable"}
+          Data as of {latestDate ?? "unavailable"}
         </span>
       </header>
 
@@ -261,6 +261,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         unavailable or older. This is the saved stock universe, not a Bursa
         index or live market feed.
       </p>
+
+      <TopPicks key={JSON.stringify(topPicksOptions)} options={topPicksOptions} returnQuery={topPicksPreservedParams.toString()} error={topPicksError} />
 
       <div className="research-grid">
         <div className="flex min-w-0 flex-col gap-5">
@@ -353,7 +355,6 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         >
           <PriceCheckCard report={priceCheck.report} fromRefresh={priceCheck.fromRefresh} />
           <SteadyDividends />
-          <TopPicks key={JSON.stringify(topPicksOptions)} options={topPicksOptions} returnQuery={topPicksPreservedParams.toString()} error={topPicksError} />
           <section className="market-card p-5">
             <div className="mb-4 flex items-center gap-2">
               <Activity className="size-4 text-primary" aria-hidden="true" />

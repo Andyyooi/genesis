@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FairRangeLine } from "@/components/research/fair-range-line";
 import { FairRangePill } from "@/components/research/fair-range-pill";
+import { FairRangeHero } from "@/components/research/fair-range-hero";
 import type { FairValueRunRead } from "@/fair-value/load-run";
 import type { FairValueMethodKind } from "@/fair-value/types";
 import { fairRangeHeadline } from "@/lib/fair-range";
@@ -38,6 +39,18 @@ function stored(
 }
 
 describe("fairRangeHeadline", () => {
+  it.each(["POINT_WITHHELD", "NO_POINT", "POINT_WITH_CAUTION"])("does not reveal method prices when %s withholds point values", (baseUse) => {
+    const saved = stored([987.65, 2], baseUse);
+    if (!saved.ok) throw new Error("Expected readable run");
+    saved.run.quality.status = "FLAGGED";
+    saved.run.result.methods[0] = { ...saved.run.result.methods[0], id: "earnings_peer_pe", medianMultiple: 12.5 };
+    saved.run.quality.methods[0].id = "earnings_peer_pe";
+    const html = renderToStaticMarkup(createElement(FairRangeHero, { range: { available: false, reason: "Estimate withheld" }, stored: saved }));
+    expect(html).toContain("12.50x");
+    expect(html).toContain("Estimate withheld");
+    expect(html).not.toContain("987.65");
+  });
+
   it.each([
     ["INDUSTRY_FAMILY", "industry family “Utilities - *”"],
     ["SECTOR", "same sector “Utilities”"],
@@ -81,14 +94,14 @@ describe("fairRangeHeadline", () => {
     expect(below.available && below.wideSpread).toBe(false);
   });
 
-  it("displays the same neutral styling above and below the estimated range", () => {
+  it("distinguishes below and above the range without changing price context", () => {
     const markup = [1.5, 3].map((price) =>
       renderToStaticMarkup(createElement(FairRangePill, { range: fairRangeHeadline(stored([2, 2.2, 2.4]), price) })),
     );
     expect(markup[0]).toContain("below fair range");
     expect(markup[1]).toContain("above fair range");
-    expect(markup[0]).toContain("bg-muted");
-    expect(markup[1].match(/<span class="([^"]+)"/)?.[1]).toBe(markup[0].match(/<span class="([^"]+)"/)?.[1]);
+    expect(markup[0]).toContain("position-below");
+    expect(markup[1]).toContain("position-above");
   });
 
   it("keeps both estimates when only two methods worked", () => {

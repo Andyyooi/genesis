@@ -221,6 +221,7 @@ export default async function MarketPage({
             </Disclosure>
           </div>
           <MarketResults
+            sectors={Object.fromEntries(rows.map((row) => [String(row.ticker), typeof row.sector === "string" ? row.sector : null]))}
             fairRanges={visibleFairRanges(visible, fairRanges)}
             belowFairRange={belowFairRange}
             rows={visible}

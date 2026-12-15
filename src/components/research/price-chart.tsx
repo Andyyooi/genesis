@@ -18,16 +18,16 @@ import {
 
 const ranges: PriceRange[] = ["1M", "3M", "6M", "1Y", "ALL"];
 const indicators = [
-  { window: 50, colour: "#29b6e3" },
-  { window: 200, colour: "#fbac51" },
+  { window: 50, colour: "var(--primary)" },
+  { window: 200, colour: "var(--caution)" },
 ] as const;
 const plotWidth = 730;
 const plotHeight = 210;
 const plotPadding = 12;
 const contextLevels = {
-  fairRange: { label: "Genesis fair range", colour: "#a78bfa" },
-  averagePrice: { label: "Your average buy price", colour: "#2dd4bf" },
-  watchTarget: { label: "Your watch target", colour: "#f472b6" },
+  fairRange: { label: "Genesis fair range", colour: "var(--primary)" },
+  averagePrice: { label: "Your average buy price", colour: "var(--muted-foreground)" },
+  watchTarget: { label: "Your watch target", colour: "var(--caution)" },
 } as const;
 type ContextLevel = keyof typeof contextLevels;
 

@@ -31,6 +31,7 @@ export function MarketResults({
   fairRanges,
   belowFairRange,
   filters = {},
+  sectors = {},
 }: {
   rows: MarketResultRow[];
   total: number;
@@ -40,6 +41,7 @@ export function MarketResults({
   fairRanges: Record<string, ListFairRange>;
   belowFairRange: boolean;
   filters?: MarketFilters;
+  sectors?: Record<string, string | null>;
 }) {
   const held = useHeldTickers();
   if (!filters.sort) rows = [...rows].sort((a, b) => Number(held.has(b.ticker)) - Number(held.has(a.ticker)));
@@ -213,6 +215,7 @@ export function MarketResults({
                     <span className="scan-company-name">
                       {String(row.name ?? ticker)}
                     </span>
+                    {sectors[ticker] ? <span className="sector-chip mt-1.5">{sectors[ticker]}</span> : null}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {row.companyType ? `${companyTypes[row.companyType]} · ` : ""}
                       {row.lotCost === null ? "Lot cost unavailable" : `${formatMyr(row.lotCost)} / lot`}

@@ -198,8 +198,8 @@ describe("price chart geometry", () => {
     expect(maSection).toContain("200-day average");
     expect(maSection).toContain('aria-pressed="true"');
     expect(maSection).not.toContain('aria-pressed="false"');
-    expect(html).toContain('stroke="#29b6e3"');
-    expect(html).toContain('stroke="#fbac51"');
+    expect(html).toContain('stroke="var(--primary)"');
+    expect(html).toContain('stroke="var(--caution)"');
   });
 
   it("offers the fair range as an optional overlay and keeps personal price levels on by default", () => {
