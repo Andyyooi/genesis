@@ -80,7 +80,7 @@ main > header h1 { font-weight: 600; letter-spacing: -.04em; }
 .pulse-number { font-weight: 550; letter-spacing: -.045em; }
 .pulse-label, .pulse-number > span, .workspace-options, .workspace-options select, .workspace-footnote, .context-line, .research-note, .chart-inspector, .radar-rank, .radar-score small, .scan-stat-note, .scan-quality-stats dt, .scan-highlights li > span, .scan-list-note, .scan-company-name, .scan-coverage, .scan-score small, .scan-unavailable, .scan-review-content, .scan-empty, .scan-pagination, .scan-row-details > summary, .scan-row-details > summary::after, .scan-mobile-label, .scan-filter > span, .scan-reset, .scan-pagination p > span { color: var(--muted-foreground); }
 .move-up, [class*=text-emerald-] { color: var(--positive); }
-.move-down, [class*=text-red-] { color: var(--negative); }
+.move-down, [class*=text-red-], [class*=text-rose-] { color: var(--negative); }
 .move-flat { color: var(--muted-foreground); }
 [class*=text-amber-] { color: var(--caution); }
 [class*=bg-amber-], [class*=bg-orange-] { background: var(--caution-soft); }
