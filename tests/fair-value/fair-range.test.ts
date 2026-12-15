@@ -81,14 +81,14 @@ describe("fairRangeHeadline", () => {
     expect(below.available && below.wideSpread).toBe(false);
   });
 
-  it("displays the same neutral styling above and below the estimated range", () => {
+  it("distinguishes below and above the range without changing price context", () => {
     const markup = [1.5, 3].map((price) =>
       renderToStaticMarkup(createElement(FairRangePill, { range: fairRangeHeadline(stored([2, 2.2, 2.4]), price) })),
     );
     expect(markup[0]).toContain("below fair range");
     expect(markup[1]).toContain("above fair range");
-    expect(markup[0]).toContain("bg-muted");
-    expect(markup[1].match(/<span class="([^"]+)"/)?.[1]).toBe(markup[0].match(/<span class="([^"]+)"/)?.[1]);
+    expect(markup[0]).toContain("position-below");
+    expect(markup[1]).toContain("position-above");
   });
 
   it("keeps both estimates when only two methods worked", () => {

@@ -61,6 +61,9 @@ import { goodCompanyPriceDown, latestResultsComparison, recentPriceDrop } from "
 import { buildStockBrief } from "@/lib/stock-brief";
 import { StockBrief } from "@/components/research/stock-brief";
 import { StockAnalystTargets } from "@/components/research/stock-analyst-targets";
+import { FairRangeHero } from "@/components/research/fair-range-hero";
+import { StatBar } from "@/components/ui/stat-bar";
+import { categoryTitle } from "@/lib/research-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -292,7 +295,7 @@ export default async function ResearchPage({
         <StockPortfolioControls key={instrument.ticker} ticker={instrument.ticker} lastClose={close} />
       </header>
 
-      <StockBrief brief={brief} ticker={instrument.ticker} />
+      <FairRangeHero range={fairRange} stored={fairValue} />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" aria-label="Price and key numbers">
         <section className="market-card min-w-0 p-4" aria-label="Saved price">
@@ -332,6 +335,11 @@ export default async function ResearchPage({
         </section>
       </div>
 
+      <section className="market-card p-5" aria-label="Score breakdown summary">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold">Research score breakdown</h2><span className="text-xs text-muted-foreground">Relative comparisons · not predicted returns</span></div>
+        <div className="score-summary-grid">{result.categories.map((category) => <StatBar key={category.id} label={categoryTitle(category)} value={category.inThisRun ? category.score : null} />)}</div>
+      </section>
+
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading price history and watch…</p>}>
         <StockPriceWatch
           ticker={instrument.ticker}
@@ -346,6 +354,8 @@ export default async function ResearchPage({
           )}
         />
       </Suspense>
+
+      <StockBrief brief={brief} ticker={instrument.ticker} />
 
       <div className="stock-details-grid grid items-start gap-3 md:grid-cols-2">
       <Disclosure title="Saved data & latest results" hint={`Research run: ${formatDateSafe(result.asOf)}`}>

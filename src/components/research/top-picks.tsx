@@ -5,25 +5,31 @@ import { formatScore100, warningPenaltySummary } from "@/lib/research-copy";
 import { loadListFairRanges } from "@/fair-value/load-list-ranges";
 import { FairRangePill } from "./fair-range-pill";
 import { TopPicksList } from "./top-picks-list";
+import { loadLatestMarketScan } from "@/market/scan";
+import { publishedBuyScore } from "@/scoring/published-research-scores";
+import { buyScoreValue, formatBuyRank } from "@/lib/buy-score";
+import { formatSharePrice } from "@/lib/format-myr";
 
 export function TopPicks({ options = {}, returnQuery, error }: { options?: TopPicksOptions; returnQuery: string; error?: string }) {
   const { summary, picks, excluded, exclusions, settings, priceDate, stalePrices } = loadTopPicks(options);
   const fairRanges = loadListFairRanges(picks.map((pick) => pick.ticker));
+  const sectors = new Map(loadLatestMarketScan().rows.map((row) => [String(row.ticker), row.sector]));
   const money = (value: number) => `RM${value.toLocaleString("en-MY", { notation: "compact", maximumFractionDigits: 1 })}`;
   return (
-    <section className="market-card overflow-hidden">
+    <section className="market-card top-picks-wide overflow-hidden" aria-label="Top research picks">
       <div className="radar-heading">
         <span className="radar-icon">
           <Telescope className="size-5" aria-hidden="true" />
         </span>
         <div>
-          <p className="section-kicker">DISCOVER & INVESTIGATE</p>
-          <h2 className="text-lg font-semibold">Research radar</h2>
+          <p className="section-kicker">SHORTLIST / PERSONAL RESEARCH</p>
+          <h2 className="text-lg font-semibold">Top research picks</h2>
         </div>
       </div>
       <p className="px-5 pb-3 text-xs text-muted-foreground">
         {options.qualityTilt ? "Quality-tilted scores for general companies; published scores for other profiles." : "Highest eligible published research scores."} A starting point for research, not a buy list.
       </p>
+      <details className="picks-settings" open={Boolean(error)}><summary className="cursor-pointer">Adjust research preferences</summary>
       <form action="/api/top-picks-settings" method="post" className="flex flex-col gap-3 px-5 pb-4 text-xs">
         <input type="hidden" name="returnQuery" value={returnQuery} />
         <label className="flex items-center gap-2"><input type="checkbox" name="qualityTilt" defaultChecked={options.qualityTilt} />Lean towards quality</label>
@@ -31,6 +37,7 @@ export function TopPicks({ options = {}, returnQuery, error }: { options?: TopPi
         <button type="submit" className="self-start rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground">Update picks</button>
         {error && <p role="alert" className="text-destructive">{error}</p>}
       </form>
+      </details>
       {picks.length ? (
         <TopPicksList>
           {picks.map((pick, index) => {
@@ -58,12 +65,18 @@ export function TopPicks({ options = {}, returnQuery, error }: { options?: TopPi
                     >
                       {pick.name}
                     </p>
+                    <span className="sector-chip mt-2">{typeof sectors.get(pick.ticker) === "string" ? String(sectors.get(pick.ticker)) : "Sector not available"}</span>
                   </div>
                   <span className="radar-score">
                     {pick.selectionScore?.toFixed(0) ?? "—"}
                     <small>{pick.qualityTilted ? "quality-tilted" : "research"} /100</small>
                   </span>
                 </div>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold tabular-nums">{formatSharePrice(pick.lastClose)}</span>
+                  <span className="text-muted-foreground">Buy rank <strong className="font-medium text-foreground">{formatBuyRank(buyScoreValue(publishedBuyScore({ researchScore: pick.result.researchScore, eligible: pick.result.eligibility?.eligible === true, needsVerification: pick.result.dataConfidence.needsVerification })))}</strong></span>
+                </div>
+                <FairRangePill range={fairRanges[pick.ticker]} />
                 <details className="mt-3 text-xs">
                   <summary className="cursor-pointer text-primary">
                     Evidence & cautions
@@ -96,7 +109,6 @@ export function TopPicks({ options = {}, returnQuery, error }: { options?: TopPi
                     {pick.result.dataCoverage.periodEnd ?? "unavailable"}.
                     Relative rank is not absolute value.
                   </p>
-                  <FairRangePill range={fairRanges[pick.ticker]} />
                 </details>
               </li>
             );

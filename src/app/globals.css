@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 .site-header { background: #14232e; color: #f3f6f8; }
 .site-header > div:first-child { max-width: 85rem; }
