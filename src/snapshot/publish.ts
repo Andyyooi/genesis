@@ -19,7 +19,7 @@ import Database from "better-sqlite3";
 import { migrateSqliteSchema } from "@/db/client";
 import { snapshotGzPath } from "@/db/snapshot-file";
 import { readPublishedWatchlist } from "@/opportunities/watchlist-selection";
-import { assertSnapshotFitsRuntime, compactScoreHistory, gunzipSqlite, gzipSqlite } from "@/snapshot/compact";
+import { assertSnapshotFitsRuntime, compactSnapshot, gunzipSqlite, gzipSqlite, RETAINED_FAIR_VALUE_IDS } from "@/snapshot/compact";
 
 const REQUIRED_TABLES = [
   "instruments",
@@ -164,7 +164,7 @@ export function formatSnapshotReport(report: SnapshotReport) {
   lines.push(report.warnings.length ? `Warnings: ${report.warnings.join(" ")}` : "Warnings: none");
   lines.push(report.blockers.length ? `Blockers: ${report.blockers.join(" ")}` : "Blockers: none");
   lines.push(
-    "Fingerprints cover instrument tickers, watchlist tickers, financial-period keys, price bars (instrument, date, close, source), score runs, and Fair Value rows. They catch omissions and value changes in those fields. Superseded score evidence, valuation context, category breakdowns, and coverage details are cleared only in the packaged copy. Packaging does not run schema migration on the source; read-only hosts migrate the in-memory copy. A read-only open can refresh the source shared-memory file without writing the database or its WAL.",
+    "Fingerprints cover instrument tickers, watchlist tickers, financial-period keys, price bars (instrument, date, close, source), score runs, and Fair Value rows. They catch omissions and value changes in those fields. Superseded score details and Fair Value runs other than the latest per instrument and those used by the last two market publications are removed only in the packaged copy. Packaging does not run schema migration on the source; read-only hosts migrate the in-memory copy. A read-only open can refresh the source shared-memory file without writing the database or its WAL.",
   );
   return lines.join("\n");
 }
@@ -264,7 +264,8 @@ export async function packSnapshot(options: PackSnapshotOptions): Promise<Snapsh
       );
     }
 
-    compactScoreHistory(imagePath);
+    const expectedFairValue = options.dryRun || !options.destPath ? null : readRetainedFairValueCensus(imagePath);
+    compactSnapshot(imagePath);
     assertSnapshotFitsRuntime(imagePath);
     if (options.dryRun || !options.destPath) {
       return reportFromCensus({
@@ -287,7 +288,7 @@ export async function packSnapshot(options: PackSnapshotOptions): Promise<Snapsh
     const roundTripPath = join(work, "roundtrip.db");
     await gunzipSqlite(partial!, roundTripPath);
     const roundTrip = readCensus(roundTripPath);
-    const roundTripDrift = censusDrift("compressed artifact", source, roundTrip);
+    const roundTripDrift = censusDrift("compressed artifact", { ...source, ...expectedFairValue }, roundTrip);
     if (roundTrip.blockers.length || roundTripDrift.length) {
       throw new SnapshotRejected(
         reportFromCensus({
@@ -380,7 +381,11 @@ export function validateSnapshotArtifact(options: {
       );
     }
     const census = readCensus(databasePath);
-    const extra = sourcePath ? censusDrift("candidate artifact", readCensus(sourcePath), census) : [];
+    const source = sourcePath ? readCensus(sourcePath) : null;
+    const expectedFairValue = sourcePath && source && !source.blockers.length && !census.blockers.length && !sameFairValue(source, census)
+      ? readRetainedFairValueCensus(sourcePath)
+      : null;
+    const extra = source ? censusDrift("candidate artifact", { ...source, ...expectedFairValue }, census) : [];
     const loader = verifyLoaderCompatibility(databasePath);
     const withLoader = applyLoaderWatchlist(census, loader);
     const blockers = [
@@ -561,22 +566,7 @@ function readCensus(filePath: string): Census {
     const scoreRows = sqlite
       .prepare("SELECT instrument_id AS instrumentId, research_score AS researchScore FROM score_runs ORDER BY instrument_id, research_score")
       .all() as { instrumentId: number; researchScore: number | null }[];
-    const fairValueRows = sqlite
-      .prepare(
-        `SELECT instrument_id AS instrumentId, ticker AS ticker, model_version AS modelVersion,
-                fair_value_base AS fairValueBase, ${
-                  fairValueColumns.has("quality_status") ? "quality_status" : "NULL"
-                } AS qualityStatus
-         FROM fair_value_runs
-         ORDER BY instrument_id, ticker, model_version, fair_value_base`,
-      )
-      .all() as {
-      instrumentId: number;
-      ticker: string;
-      modelVersion: string;
-      fairValueBase: number | null;
-      qualityStatus: string | null;
-    }[];
+    const fairValue = readFairValueCensus(sqlite, fairValueColumns.has("quality_status"));
     return {
       integrity,
       integrityDetail,
@@ -592,7 +582,7 @@ function readCensus(filePath: string): Census {
       latestPriceDate: latestUsablePriceDate(sqlite),
       latestFinancialPeriod: latestUsableFinancialPeriod(financialRows.map((row) => row.periodEnd)),
       scoreRunCount: scoreRows.length,
-      fairValueRunCount: fairValueRows.length,
+      ...fairValue,
       unsupportedFairValueCount,
       noValueFairValueCount,
       financialFingerprint: digest(
@@ -605,12 +595,6 @@ function readCensus(filePath: string): Census {
       ),
       scoreFingerprint: digest(
         scoreRows.map((row) => `${row.instrumentId}|${formatNumber(row.researchScore)}`),
-      ),
-      fairValueFingerprint: digest(
-        fairValueRows.map(
-          (row) =>
-            `${row.instrumentId}|${row.ticker}|${row.modelVersion}|${formatNumber(row.fairValueBase)}|${row.qualityStatus ?? ""}`,
-        ),
       ),
       warnings,
       blockers,
@@ -664,6 +648,46 @@ function isRealCalendarDate(value: string) {
   return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day && year >= 1990;
 }
 
+type FairValueCensus = Pick<Census, "fairValueRunCount" | "fairValueFingerprint">;
+
+function readFairValueCensus(sqlite: Database.Database, hasQuality: boolean, retainedOnly = false): FairValueCensus {
+  const rows = sqlite.prepare(`
+    SELECT instrument_id AS instrumentId, ticker, model_version AS modelVersion,
+      fair_value_base AS fairValueBase, ${hasQuality ? "quality_status" : "NULL"} AS qualityStatus
+    FROM fair_value_runs
+    ${retainedOnly ? `WHERE id IN (${RETAINED_FAIR_VALUE_IDS})` : ""}
+    ORDER BY instrument_id, ticker, model_version, fair_value_base, qualityStatus
+  `).all() as {
+    instrumentId: number;
+    ticker: string;
+    modelVersion: string;
+    fairValueBase: number | null;
+    qualityStatus: string | null;
+  }[];
+  return {
+    fairValueRunCount: rows.length,
+    fairValueFingerprint: digest(rows.map((row) =>
+      `${row.instrumentId}|${row.ticker}|${row.modelVersion}|${formatNumber(row.fairValueBase)}|${row.qualityStatus ?? ""}`)),
+  };
+}
+
+function readRetainedFairValueCensus(filePath: string): FairValueCensus | null {
+  const sqlite = new Database(filePath, { readonly: true, fileMustExist: true });
+  try {
+    const fairValueColumns = new Set((sqlite.pragma("table_info(fair_value_runs)") as { name: string }[]).map(({ name }) => name));
+    const publicationColumns = new Set((sqlite.pragma("table_info(market_scan_runs)") as { name: string }[]).map(({ name }) => name));
+    if (!fairValueColumns.has("id") || !fairValueColumns.has("calculated_at") ||
+        !publicationColumns.has("id") || !publicationColumns.has("as_of")) return null;
+    return readFairValueCensus(sqlite, fairValueColumns.has("quality_status"), true);
+  } finally {
+    sqlite.close();
+  }
+}
+
+function sameFairValue(source: FairValueCensus, copy: FairValueCensus) {
+  return copy.fairValueRunCount === source.fairValueRunCount && copy.fairValueFingerprint === source.fairValueFingerprint;
+}
+
 function censusDrift(label: string, source: Census, copy: Census) {
   const problems: string[] = [];
   if (copy.integrity !== "ok") problems.push(`${label} failed the SQLite integrity check`);
@@ -691,7 +715,7 @@ function censusDrift(label: string, source: Census, copy: Census) {
   if (copy.scoreRunCount !== source.scoreRunCount || copy.scoreFingerprint !== source.scoreFingerprint) {
     problems.push(`${label} score-run fingerprint differs from the source`);
   }
-  if (copy.fairValueRunCount !== source.fairValueRunCount || copy.fairValueFingerprint !== source.fairValueFingerprint) {
+  if (!sameFairValue(source, copy)) {
     problems.push(`${label} Fair Value fingerprint differs from the source`);
   }
   return problems;

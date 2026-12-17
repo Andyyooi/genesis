@@ -121,6 +121,14 @@ function seed(file: string) {
       `INSERT INTO fair_value_runs (
          instrument_id, ticker, research_profile, model_version, fair_value_base,
          confidence, methods_json, assumptions_json, calculated_at, quality_status
+       ) VALUES (2, 'CIMB', 'BANK', 'old-model', 4, 'LOW', '[]', '{}', '2026-09-01', 'CLEAR')`,
+    )
+    .run();
+  sqlite
+    .prepare(
+      `INSERT INTO fair_value_runs (
+         instrument_id, ticker, research_profile, model_version, fair_value_base,
+         confidence, methods_json, assumptions_json, calculated_at, quality_status
        ) VALUES (2, 'CIMB', 'BANK', 'bank-relative-v1', 4.5, 'LOW', '[]', '{}', ?, 'CLEAR')`,
     )
     .run(now);
@@ -191,7 +199,7 @@ describe("snapshot packaging", () => {
     return dir;
   }
 
-  it("packages a disposable database without changing the source and reads back the same counts", async () => {
+  it("packages a disposable database without changing the source and validates retained rows", async () => {
     const dir = tempDir();
     const source = join(dir, "source.db");
     const dest = join(dir, "candidate.db.gz");
@@ -211,6 +219,7 @@ describe("snapshot packaging", () => {
     });
     expect(fileMark(source)).toEqual(before);
     if (beforeWal) expect(fileMark(`${source}-wal`)).toEqual(beforeWal);
+    expect(sqlite.prepare("SELECT COUNT(*) FROM fair_value_runs").pluck().get()).toBe(3);
     sqlite.close();
 
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -253,6 +262,10 @@ describe("snapshot packaging", () => {
     expect(checked.loaderCompatible).toBe(true);
     expect(checked.differsFromCurrent).toBe(false);
     expect(checked.deployed).toBe(false);
+    const edited = new Database(source);
+    edited.prepare("UPDATE fair_value_runs SET fair_value_base = 5 WHERE model_version = 'bank-relative-v1'").run();
+    edited.close();
+    expect(() => validateSnapshotArtifact({ artifactPath: dest, sourcePath: source })).toThrow(/Fair Value fingerprint/);
   });
 
   it("opens a packed candidate through the read-only application loader", async () => {
