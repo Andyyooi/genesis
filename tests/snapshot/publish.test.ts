@@ -17,6 +17,7 @@ import { getDb, getSqlite, migrateSqliteSchema } from "@/db/client";
 import { snapshotGzPath, targetsLiveResearchDatabase } from "@/db/snapshot-file";
 import { loadFairValueForPage } from "@/fair-value/load-for-page";
 import { runRefreshAndResearch } from "@/refresh/on-demand";
+import { compactSnapshot, gunzipSqlite } from "@/snapshot/compact";
 import {
   formatSnapshotReport,
   packSnapshot,
@@ -190,6 +191,7 @@ describe("snapshot packaging", () => {
     if (previousSqlite === undefined) delete process.env.BURSA_SQLITE_PATH;
     else process.env.BURSA_SQLITE_PATH = previousSqlite;
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     for (const dir of dirs.splice(0)) removeTempDir(dir);
   });
 
@@ -266,6 +268,62 @@ describe("snapshot packaging", () => {
     edited.prepare("UPDATE fair_value_runs SET fair_value_base = 5 WHERE model_version = 'bank-relative-v1'").run();
     edited.close();
     expect(() => validateSnapshotArtifact({ artifactPath: dest, sourcePath: source })).toThrow(/Fair Value fingerprint/);
+  });
+
+  it("prunes old diagnostic logs only in the package and preserves current status and announcements", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T15:00:00.000Z"));
+    const dir = tempDir();
+    const source = join(dir, "source.db");
+    const dest = join(dir, "candidate.db.gz");
+    const unpacked = join(dir, "candidate.db");
+    const sqlite = seed(source);
+    sqlite.exec(`
+      INSERT INTO refresh_runs (id, run_id, dataset, source, status, started_at, completed_at, last_successful_at, metadata_json)
+      VALUES
+        (1, 'old', 'prices', 'yahoo', 'OK', '2026-09-01', '2026-09-01', '2026-09-01', 'invalid json'),
+        (2, 'success', 'prices', 'yahoo', 'OK', '2026-09-02', '2026-09-02', '2026-09-02', NULL),
+        (3, 'csv', 'prices', 'csv', 'FAILED', '2026-09-03', '2026-09-03', NULL, NULL),
+        (4, 'last-price-run', 'prices', 'yahoo', 'FAILED', '2026-10-01', '2026-10-01', NULL, NULL),
+        (5, 'last-price-run', 'calendar', 'yahoo', 'FAILED', '2026-10-01', '2026-10-01', NULL, NULL),
+        (6, 'ticker-old', 'fundamentals', 'yahoo', 'FAILED', '2026-10-02', '2026-10-02', NULL, '{"kind":"refresh-and-research","ticker":"CIMB"}'),
+        (7, 'ticker-latest', 'fundamentals', 'yahoo', 'FAILED', '2026-10-03', '2026-10-03', NULL, '{"kind":"refresh-and-research","ticker":"CIMB"}'),
+        (8, 'ticker-other', 'fundamentals', 'yahoo', 'FAILED', '2026-10-04', '2026-10-04', NULL, '{"kind":"refresh-and-research","ticker":"MAYBANK"}'),
+        (9, 'recent', 'calendar', 'yahoo', 'FAILED', '2026-11-17', '2026-11-17T15:00:00.000Z', NULL, NULL),
+        (10, 'latest', 'fundamentals', 'yahoo', 'OK', '2026-12-17', '2026-12-17', NULL, NULL);
+      INSERT INTO ingest_reports (kind, started_at, finished_at, summary_json)
+      VALUES ('events', '2026-09-01', '2026-09-01', '{}'),
+             ('events', '2026-09-02', '2026-09-02', '{}'),
+             ('prices', '2026-11-18', '2026-11-18', '{}'),
+             ('prices', '2026-12-16', '2026-12-16', '{}');
+      INSERT INTO ingest_failures (kind, reason, created_at)
+      VALUES ('prices', 'old', '2026-11-17T14:59:59.999Z'),
+             ('prices', 'recent', '2026-11-17T15:00:00.000Z');
+      INSERT INTO events (instrument_id, occurred_at, source, headline, created_at)
+      VALUES (1, '2024-08-02', 'Investor relations', 'Results announcement', '2024-08-02');
+    `);
+    sqlite.close();
+
+    const report = await packSnapshot({
+      sourcePath: source,
+      destPath: dest,
+      productionPath: join(dir, "production.db.gz"),
+    });
+    expect(report.artifactValidated).toBe(true);
+    await gunzipSqlite(dest, unpacked);
+
+    const readIds = (path: string) => {
+      const db = new Database(path, { readonly: true });
+      try {
+        return ["refresh_runs", "ingest_reports", "ingest_failures", "events"].map((table) =>
+          db.prepare(`SELECT id FROM ${table} ORDER BY id`).pluck().all());
+      } finally {
+        db.close();
+      }
+    };
+    expect(readIds(source)).toEqual([[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [1, 2, 3, 4], [1, 2], [1]]);
+    expect(readIds(unpacked)).toEqual([[2, 3, 4, 5, 7, 8, 9, 10], [2, 3, 4], [2], [1]]);
+    expect(compactSnapshot(unpacked)).toBe(0);
   });
 
   it("opens a packed candidate through the read-only application loader", async () => {
