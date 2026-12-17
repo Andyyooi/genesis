@@ -42,8 +42,10 @@ const IPO_ACTION = /\b(ipo|initial public offering|prospectus|underwrit\w*|overs
 const EXCLUDE_PATTERNS = [
   /^how to (?:invest|apply|buy)\b/i,
   /^ipo watch\b/i,
-  /\b(?:values|target price|fair value|initiates coverage)\b/i,
+  /\b(?:values|overvalued|undervalued|target price|fair value|initiates coverage)\b/i,
   /\b(?:post-ipo|months after ipo|year after ipo)\b/i,
+  /\b(?:listing transfer|transfer (?:its |the )?listing)\s+to\b/i,
+  /^bursa malaysia(?:'s|’s) class of \d{4}\b/i,
   /\bbursa malaysia\s+(?:targets|expects|sees|records|leads|aims for|logs|posts)\b.*\b(?:ipos?|listings?)\b/i,
   /\b(?:malaysia(?:'s|’s)?|bursa)\s+(?:ipo|new\s+listing)\s+(?:pipeline|market|volume|activity|outlook|boom|count)\b/i,
 ];
@@ -56,15 +58,17 @@ const LAUNCHED_PATTERN = /\b(oversubscribed|fully subscribed|subscribed\s+\d|lau
 const LEADING_DESCRIPTORS = new RegExp(
   "^(?:" +
     "(?:ace|main|leap)[\\s-]market[\\s-]bound\\s+|" +
-    "[\\p{L}&/-]+(?:\\s+[\\p{L}&/-]+){0,3}\\s+(?:firm|company|developer|retailer|agency|maker|manufacturer|provider|operator|specialist)\\s+" +
+    "[\\p{L}&/-]+(?:\\s+[\\p{L}&/-]+){0,3}\\s+(?:firm|company|developer|retailer|agency|maker|manufacturer|provider|operator|specialist|recycler)\\s+" +
   ")+",
   "iu",
 );
 
 const VERB_SPLIT = new RegExp(
   "(?:" +
-    "['’]s?\\s+(?:ace\\s+market|main\\s+market|leap\\s+market|bursa\\s+malaysia)?\\s*(?:ipo|listing|debut)\\b|" +
-    ",\\s+which\\b|" +
+    "['’]s?\\s+(?:(?:ace|main|leap)\\s+market\\s+|bursa\\s+malaysia\\s+)?(?:ipo|listing|debut|public tranche)\\b|" +
+    ",\\s+(?:which|records?)\\b|" +
+    "\\s+\\b(?:outperforms?|underperforms?)\\s+(?:on|in)\\s+(?:(?:ace|main|leap)\\s+market\\s+)?debut\\b|" +
+    "\\s+\\bpowers? up for\\b|" +
     "\\s+\\b(?:sets?|prices?|launches?|unveils?|lowers?|inks?|signs?|seals?|adds?|gets?|formalises?|formalizes?|files?|proposed|posts?|logs?|reports?|aims?|plans?|targets?|expects?|seeks?|hopes?|eyes\\s+(?:ace|main|leap|bursa|ipo|listing|rm)|delays?|postpones?|puts?|shelves?|withdraws?|defers?|to\\s+raise|to\\s+launch|to\\s+list|ends?|closes?|opens?|debuts?|makes?|marks?|sinks?|falls?|rises?|gains?|surges?|slips?|dips?|stumbles?|jumps?|holds?|extends?|rebounds?|soars?|tumbles?|ipo|ace\\s+market|main\\s+market|leap\\s+market)\\b" +
   ")",
   "i",
@@ -273,7 +277,7 @@ export function groupIpoHeadlines(items: ClassifiedIpoHeadline[], limit = 15): P
   for (const { id, items: group } of merged) {
     const sorted = [...group].sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
     const stage = resolveGroupStage(sorted);
-    const primary = sorted[0];
+    const primary = stage === "listed" ? sorted.find((item) => item.stage === "listed")! : sorted[0];
     const entry: IpoEntry = {
       id,
       company: pickDisplayCompany(sorted),
@@ -282,9 +286,9 @@ export function groupIpoHeadlines(items: ClassifiedIpoHeadline[], limit = 15): P
       offerPrice: sorted.find((i) => i.offerPrice)?.offerPrice ?? null,
       amountToRaise: sorted.find((i) => i.amountToRaise)?.amountToRaise ?? null,
       listingDate: sorted.find((i) => i.listingDate)?.listingDate ?? null,
-      latestPublishedAt: primary.publishedAt,
+      latestPublishedAt: sorted[0].publishedAt,
       headline: { title: primary.title, source: primary.source, link: primary.link, publishedAt: primary.publishedAt },
-      moreHeadlines: sorted.slice(1, 5).map(({ title, source, link, publishedAt }) => ({ title, source, link, publishedAt })),
+      moreHeadlines: sorted.filter((item) => item !== primary).slice(0, 4).map(({ title, source, link, publishedAt }) => ({ title, source, link, publishedAt })),
     };
 
     if (stage === "listed") recentDebuts.push(entry);
@@ -301,7 +305,7 @@ export function groupIpoHeadlines(items: ClassifiedIpoHeadline[], limit = 15): P
   return {
     upcoming: upcoming.sort(byStageAndDate).slice(0, limit),
     delayed: delayed.sort(byDate).slice(0, 6),
-    recentDebuts: recentDebuts.sort(byDate).slice(0, 8),
+    recentDebuts: recentDebuts.sort((a, b) => (b.headline.publishedAt ?? "").localeCompare(a.headline.publishedAt ?? "")).slice(0, 8),
   };
 }
 

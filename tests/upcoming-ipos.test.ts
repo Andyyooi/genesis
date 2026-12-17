@@ -87,8 +87,43 @@ describe("upcoming IPOs", () => {
     expect(isRelevantIpoHeadline("PublicInvest values ACE Market-bound SKA Capital at 70 sen")).toBe(false);
     expect(isRelevantIpoHeadline("Bursa Malaysia targets 60 IPOs in 2026")).toBe(false);
     expect(isRelevantIpoHeadline("Bursa Malaysia records 20 new ACE Market listings")).toBe(false);
+    expect(isRelevantIpoHeadline("Bursa Malaysia’s class of 2026: Who delivered after the IPO frenzy?")).toBe(false);
+    expect(isRelevantIpoHeadline("Perak engineering firm MMIS files for listing transfer to ACE Market")).toBe(false);
+    expect(isRelevantIpoHeadline("EMPG Group overvalued at IPO price for ACE Market listing, TA Securities flags")).toBe(false);
     expect(isRelevantIpoHeadline("KK Mart sets Main Market IPO at 55 sen apiece to raise RM462 mil")).toBe(true);
     expect(isRelevantIpoHeadline("Impact Capital debuts at 45% premium on ACE Market")).toBe(true);
+  });
+
+  it("groups IPO headlines that describe the same issuer with different names", () => {
+    const items = [
+      headline("ACE Market-bound Unioleo’s IPO subscribed 1.16 times", "2026-12-16T08:00:00.000Z"),
+      headline("Tyre recycler Unioleo's IPO oversubscribed 1.16 times ahead of Dec 22 ACE Market listing", "2026-12-16T07:00:00.000Z"),
+      headline("ACE Market Bound Unioleo, Records IPO Subscription Rate Of 1.16 Times", "2026-12-16T06:00:00.000Z"),
+      headline("Waste tyre recycler Unioleo launches ACE Market IPO at 20 sen per share", "2026-12-15T08:00:00.000Z"),
+      headline("Rentak Segar Group Berhad Powers Up For ACE Market Debut with Prospectus Exposure", "2026-12-16T09:00:00.000Z"),
+      headline("Rentak Segar plans ACE Market listing", "2026-12-15T08:00:00.000Z"),
+      headline("EMPG Group Berhad's IPO Subscription Rate of 1.54 Times", "2026-12-16T08:00:00.000Z"),
+      headline("Apparel retailer EMPG’s public tranche oversubscribed by 1.54 times", "2026-12-16T06:00:00.000Z"),
+      headline("Emits outperforms in ACE Market debut", "2026-12-01T08:00:00.000Z"),
+      headline("Emits rises 15.6% on ACE Market debut", "2026-12-01T07:00:00.000Z"),
+    ];
+    const grouped = groupIpoHeadlines(classifyIpoHeadlines(items));
+    expect(grouped.upcoming.map(({ company, moreHeadlines }) => [company, moreHeadlines.length])).toEqual([
+      ["Rentak Segar Group Berhad", 1], ["Unioleo", 3], ["EMPG Group Berhad", 1],
+    ]);
+    expect(grouped.recentDebuts.map(({ company, moreHeadlines }) => [company, moreHeadlines.length])).toEqual([["Emits", 1]]);
+  });
+
+  it("leads with the latest debut report rather than more recent pre-listing coverage", () => {
+    const items = [
+      headline("KK Mart Launches IPO At RM0.55 Sen, Targets Dec 15 Main Market Listing", "2026-12-15T06:25:43.000Z"),
+      headline("KK Mart ends Main Market debut 4.72% higher", "2026-12-15T01:26:18.000Z"),
+      headline("IOIPG Malaysia REIT Signs Underwriting Agreement For Main Market IPO", "2026-12-16T08:00:00.000Z"),
+      headline("IOIPG Malaysia REIT ends trading debut marginally below IPO price", "2026-11-25T08:00:00.000Z"),
+    ];
+    const grouped = groupIpoHeadlines(classifyIpoHeadlines(items));
+    expect(grouped.recentDebuts.map(({ headline }) => headline.title)).toEqual([items[1].title, items[3].title]);
+    expect(grouped.recentDebuts[0].moreHeadlines).toEqual([items[0]]);
   });
 
   it("groups coverage by company, merges facts, and moves debuted or delayed IPOs out of upcoming", () => {
