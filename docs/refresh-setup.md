@@ -78,6 +78,8 @@ The two data branches retain at most **two reachable snapshot commits**, about *
 
 The build creates and bundles a smaller copy. Builds and refreshes keep the full scoring details for each stock's latest score and the current Top Picks publication. For older runs, they keep the score and summary fields but clear the evidence, valuation context, category breakdowns, and coverage details from the packaged copy. Price history, company accounts, fair ranges and the Track record are unchanged. A snapshot over 350 MiB unpacked or 95 MiB compressed is rejected before deployment or publication, so the previous deployment can keep serving.
 
+The packaged copy also drops refresh logs, ingest reports, and ingest failures older than 30 days. It keeps the latest refresh status and last-success record for each dataset and source, the latest per-stock refresh status, all stages of the latest price refresh, and the latest ingest report of each kind even when those records are older. The source database is not changed. Stock, market, and IPO headlines come from live feeds that already request recent news; they are not stored in the snapshot. Stored company announcements are kept as research evidence.
+
 ## Check data health
 
 While signed in, open [Data health](https://genesisresearch.vercel.app/api/health). It reports the latest usable saved closing date (`asOfDate`), the previous available session date (`previousPriceDate`), the number of listed names with usable Yahoo closes on both dates (`freshPriceCount`), the total listed names (`listedCount`), and the compressed size of the snapshot actually served (`snapshotBytes`, or null for a writable local database). Prices downloaded before 5 pm Malaysia time on the trading date do not count as closing prices.

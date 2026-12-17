@@ -9,6 +9,7 @@ import Database from "better-sqlite3";
 import { RUNTIME_SNAPSHOT_MAX_BYTES } from "@/db/snapshot-file";
 
 const MAX_COMPRESSED_BYTES = 95 * 1024 * 1024;
+const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 // Stock pages, lists and watches use the latest id; holdings also compare the
 // last two publications using the latest id at or before each publication.
@@ -20,6 +21,51 @@ export const RETAINED_FAIR_VALUE_IDS = `
   JOIN fair_value_runs f ON f.calculated_at <= publication.as_of
   GROUP BY publication.id, f.instrument_id
 `;
+
+function pruneSnapshotLogs(sqlite: Database.Database) {
+  const cutoff = new Date(Date.now() - LOG_RETENTION_MS).toISOString();
+  const hasTable = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?");
+  let changes = 0;
+
+  if (hasTable.get("refresh_runs")) {
+    // Keep the latest dataset readings, last-success provenance, per-stock status,
+    // and every stage of the latest run with prices.
+    changes += sqlite.prepare(`
+      WITH refresh_metadata AS (
+        SELECT id, dataset, CASE WHEN json_valid(metadata_json) THEN metadata_json END AS metadata
+        FROM refresh_runs
+      ), retained AS (
+        SELECT MAX(id) FROM refresh_runs GROUP BY dataset, source
+        UNION
+        SELECT MAX(id) FROM refresh_runs
+        WHERE last_successful_at <> '' GROUP BY dataset, source
+        UNION
+        SELECT MAX(id) FROM refresh_metadata
+        WHERE json_extract(metadata, '$.kind') = 'refresh-and-research'
+          AND json_type(metadata, '$.ticker') = 'text'
+        GROUP BY dataset, json_extract(metadata, '$.ticker')
+        UNION
+        SELECT id FROM refresh_runs WHERE run_id = (
+          SELECT run_id FROM refresh_runs WHERE dataset = 'prices' ORDER BY id DESC LIMIT 1
+        )
+      )
+      DELETE FROM refresh_runs
+      WHERE julianday(completed_at) < julianday(?) AND id NOT IN (SELECT * FROM retained)
+    `).run(cutoff).changes;
+  }
+  if (hasTable.get("ingest_reports")) {
+    changes += sqlite.prepare(`
+      DELETE FROM ingest_reports
+      WHERE julianday(finished_at) < julianday(?)
+        AND id NOT IN (SELECT MAX(id) FROM ingest_reports GROUP BY kind)
+    `).run(cutoff).changes;
+  }
+  if (hasTable.get("ingest_failures")) {
+    changes += sqlite.prepare("DELETE FROM ingest_failures WHERE julianday(created_at) < julianday(?)")
+      .run(cutoff).changes;
+  }
+  return changes;
+}
 
 // Keep the score timeline, the latest full result per stock, and the evidence
 // used by Top Picks for the current market publication.
@@ -38,7 +84,7 @@ export function compactSnapshot(imagePath: string) {
       const fairValue = sqlite.prepare(`
         DELETE FROM fair_value_runs WHERE id NOT IN (${RETAINED_FAIR_VALUE_IDS})
       `).run();
-      return scores.changes + fairValue.changes;
+      return scores.changes + fairValue.changes + pruneSnapshotLogs(sqlite);
     })();
     if (changes > 0) sqlite.exec("VACUUM");
     return changes;

@@ -164,7 +164,7 @@ export function formatSnapshotReport(report: SnapshotReport) {
   lines.push(report.warnings.length ? `Warnings: ${report.warnings.join(" ")}` : "Warnings: none");
   lines.push(report.blockers.length ? `Blockers: ${report.blockers.join(" ")}` : "Blockers: none");
   lines.push(
-    "Fingerprints cover instrument tickers, watchlist tickers, financial-period keys, price bars (instrument, date, close, source), score runs, and Fair Value rows. They catch omissions and value changes in those fields. Superseded score details and Fair Value runs other than the latest per instrument and those used by the last two market publications are removed only in the packaged copy. Packaging does not run schema migration on the source; read-only hosts migrate the in-memory copy. A read-only open can refresh the source shared-memory file without writing the database or its WAL.",
+    "Fingerprints cover instrument tickers, watchlist tickers, financial-period keys, price bars (instrument, date, close, source), score runs, and Fair Value rows. They catch omissions and value changes in those fields. Superseded score details, Fair Value runs other than the latest per instrument and those used by the last two market publications, and refresh and ingest logs past retention are removed only in the packaged copy. Packaging does not run schema migration on the source; read-only hosts migrate the in-memory copy. A read-only open can refresh the source shared-memory file without writing the database or its WAL.",
   );
   return lines.join("\n");
 }
